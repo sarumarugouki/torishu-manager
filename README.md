@@ -4,9 +4,13 @@
 
 ## 起動
 
+公開版： https://sarumarugouki.github.io/torishu-manager/
+
+公開後の品質確認はPUBLICATION.mdに記載しています。
+
 最も手軽な方法は `TORISHU_Manager_Ver1.html` をChromeまたはEdgeで開くことです。単一HTMLにコードを同梱しています。file URLでの保存可否はブラウザ設定によるため、保存を一度確認してください。HTMLファイルを移動すると保存データにアクセスできなくなる場合があります。保存できない場合は次のローカルサーバー方式を使用してください。
 
-Node.js 20以上で `npm run dev`。 http://127.0.0.1:4173 を開きます。依存パッケージのインストールは不要。`npm test`で計算・保存の検証を実行します。静的配信はリポジトリルートを使用します。`node build-standalone.mjs`で単一HTMLを再生成できます。
+Node.js 20以上で `npm run dev`。 http://127.0.0.1:4174 を開きます。依存パッケージのインストールは不要。`npm test`で計算・保存の検証を実行します。静的配信はリポジトリルートを使用します。`node build-standalone.mjs`で単一HTMLを再生成できます。
 
 ## 初回操作
 
