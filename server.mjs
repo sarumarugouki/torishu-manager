@@ -1,0 +1,3 @@
+import http from 'node:http';import fs from 'node:fs';
+const allowed=new Set(['index.html','app.js','core.js','style.css','TORISHU_Manager_Ver1.html']);
+http.createServer((req,res)=>{const file=decodeURIComponent(req.url.split('?')[0]).slice(1)||'index.html';if(!allowed.has(file)){res.writeHead(404).end('Not found');return;}fs.readFile(file,(err,content)=>{res.writeHead(err?404:200,{'Content-Type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8'});res.end(err?'Not found':content);});}).listen(4174,'127.0.0.1',()=>console.log('Local: http://127.0.0.1:4174'));
