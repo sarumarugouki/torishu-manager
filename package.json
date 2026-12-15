@@ -1,10 +1,1 @@
-{
-  "name": "torishu-manager",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "test": "node --test core.test.mjs",
-    "dev": "node server.mjs"
-  }
-}
+{"name":"torishu-manager","version":"1.1.0-dev.1","private":true,"type":"module","scripts":{"dev":"node server.mjs","build":"node build-cloud.mjs","test":"node --test core.test.mjs tests/*.test.mjs"}}
