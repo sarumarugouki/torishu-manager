@@ -1,3 +1,4 @@
+import {rateGuard} from './rate.mjs';
 import {validateBackup,validate,initial,validDate} from '../public/core.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
@@ -46,8 +47,8 @@ async function checkBackup(db,m,b){allow(m,['owner']);const d=b.backup;if(!d||d.
  export async function dispatch(req,env,auth){
  try{const url=new URL(req.url),db=env.DB;if(!url.pathname.startsWith('/api/'))return env.ASSETS?env.ASSETS.fetch(req):new Response('Not found',{status:404});csrf(req);
  if(url.pathname==='/api/config'&&req.method==='GET')return json({mode:auth.local?'local-test':'production',provider:env.AUTH_PROVIDER||'unconfigured',issuer:env.AUTH_ISSUER||'',audience:env.AUTH_AUDIENCE||'',clientId:env.AUTH_CLIENT_ID||'',firebaseApiKey:env.FIREBASE_API_KEY||'',firebaseProjectId:env.FIREBASE_PROJECT_ID||''});
- if(url.pathname==='/api/session'&&req.method==='POST'){const who=await auth.verify(req,env),u=await one(db,'SELECT id FROM app_users WHERE issuer=? AND subject=? AND active=1',who.issuer,who.subject);if(!u)fail(403,'管理者による利用者登録が必要です');const token=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x=>x.toString(16).padStart(2,'0')).join('');await sql(db,'INSERT INTO app_sessions VALUES(?,?,?,0)',await hash(token),u.id,Date.now()+3600000).run();const r=json({signedIn:true});r.headers.set('Set-Cookie',`torishu_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600${url.protocol==='https:'?'; Secure':''}`);return r;}
- const s=await session(req,env);
+ if(!auth.local)await rateGuard(req,env);if(url.pathname==='/api/session'&&req.method==='POST'){const who=await auth.verify(req,env),u=await one(db,'SELECT id FROM app_users WHERE issuer=? AND subject=? AND active=1',who.issuer,who.subject);if(!u)fail(403,'管理者による利用者登録が必要です');const token=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x=>x.toString(16).padStart(2,'0')).join('');await sql(db,'INSERT INTO app_sessions VALUES(?,?,?,0)',await hash(token),u.id,Date.now()+3600000).run();const r=json({signedIn:true});r.headers.set('Set-Cookie',`torishu_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600${url.protocol==='https:'?'; Secure':''}`);return r;}
+ const s=await session(req,env);if(!auth.local)await rateGuard(req,env,s.user_id);
  if(url.pathname==='/api/me'&&req.method==='GET')return json({id:s.user_id});
  if(url.pathname==='/api/logout'&&req.method==='POST'){await sql(db,'UPDATE app_sessions SET revoked=1 WHERE token_hash=?',s.token_hash).run();const r=json({signedOut:true});r.headers.set('Set-Cookie','torishu_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return r;}
  if(url.pathname==='/api/stores'&&req.method==='GET')return json(await rows(db,'SELECT st.id,st.name,m.role,m.station_id,m.can_cost,m.can_labor,m.can_profit,m.revision FROM stores st JOIN store_members m ON m.store_id=st.id WHERE m.user_id=? AND m.active=1',s.user_id));
