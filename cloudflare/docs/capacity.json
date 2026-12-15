@@ -1,0 +1,69 @@
+{
+  "date": "2026-12-15",
+  "engine": "Node SQLite 3.54.1, same migration; not a measured cloud D1 file",
+  "basis": {
+    "days": 365,
+    "products": 50,
+    "preparationPerDay": 100,
+    "wastePerDay": 50,
+    "salesPerDay": 50,
+    "laborPerDay": 10,
+    "reportLinesPerDay": 50,
+    "auditsAndReceiptsPerDay": 153,
+    "note": "UTF-8 Japanese notes, UUID36, all indexes, no auto-deletion; one actual synthetic year"
+  },
+  "tableCount": 26,
+  "baselineBytes": 294912,
+  "measuredOneYearBytes": 75145216,
+  "annualGrowthBytes": 74850304,
+  "forecasts": [
+    {
+      "years": 1,
+      "estimatedBytes": 75145216,
+      "with20PercentReserveBytes": 90174260
+    },
+    {
+      "years": 3,
+      "estimatedBytes": 224845824,
+      "with20PercentReserveBytes": 269814989
+    },
+    {
+      "years": 5,
+      "estimatedBytes": 374546432,
+      "with20PercentReserveBytes": 449455719
+    },
+    {
+      "years": 10,
+      "estimatedBytes": 748797952,
+      "with20PercentReserveBytes": 898557543
+    }
+  ],
+  "rowCounts": {
+    "stores": 1,
+    "app_users": 1,
+    "workstations": 1,
+    "store_members": 1,
+    "store_settings": 1,
+    "products": 50,
+    "product_prices": 50,
+    "product_costs": 50,
+    "materials": 0,
+    "material_costs": 0,
+    "daily_reports": 365,
+    "report_items": 18250,
+    "handover_notices": 0,
+    "import_batches": 365,
+    "sales_daily": 365,
+    "sales_payments": 1095,
+    "product_sales": 18250,
+    "labor_entries": 3650,
+    "preparation_events": 36500,
+    "waste_events": 18250,
+    "external_item_mappings": 0,
+    "request_receipts": 55845,
+    "audit_events": 55845,
+    "mutation_guards": 0,
+    "app_sessions": 0,
+    "change_events": 55845
+  }
+}

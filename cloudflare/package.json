@@ -11,6 +11,7 @@
     "dev:compat": "node local/server.mjs",
     "dev": "wrangler dev --config wrangler.local.jsonc --local --ip 127.0.0.1 --port 4183",
     "db:local": "wrangler d1 migrations apply DB --local --config wrangler.local.jsonc",
+    "seed:local": "node scripts/seed-local.mjs",
     "capacity": "node scripts/capacity.mjs"
   },
   "dependencies": {"jose": "6.1.3", "@auth0/auth0-spa-js": "2.31.0"},
