@@ -9,3 +9,6 @@ dist/
 *.zip
 private-inputs/
 test-results/
+build/
+backups/
+private-backup*

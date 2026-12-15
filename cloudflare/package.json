@@ -6,7 +6,7 @@
   "engines": {"node": ">=24"},
   "scripts": {
     "test": "node --test core.test.mjs tests/api.test.mjs tests/client.test.mjs",
-    "test:cloudflare": "node --test tests/workerd.test.mjs",
+    "test:cloudflare": "node --test tests/workerd.test.mjs tests/identity.test.mjs",
     "build": "node scripts/build.mjs",
     "dev:compat": "node local/server.mjs",
     "dev": "wrangler dev --config wrangler.local.jsonc --local --ip 127.0.0.1 --port 4183",
