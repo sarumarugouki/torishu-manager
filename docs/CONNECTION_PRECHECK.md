@@ -1,5 +1,11 @@
 # 接続問題と追加品質確認（2026-12-15）
 
+## GitHub権限の更新と再検証
+
+利用者の本人確認後、連携アプリにはcodeのRead and write権限がある一方、Repository accessにtorishu-managerが含まれていないことを確認しました。利用者が既存3リポジトリの選択を維持してtorishu-managerを追加・保存し、GitHub画面の更新完了表示とSelected 4 repositoriesを確認しました。
+
+この記録のdevelop/v1.1へのContents API更新を、書込権限の再検証として実施します。反映結果はコミットと取得内容の一致で確認します。main・Pages・既存Supabaseプロジェクトは変更しません。無料枠上限と実DBの検証待ちは継続しています。
+
 ## Supabase
 
 公式Free上限は有効2プロジェクトで、Owner/Administratorとして所属する全組織を通算します。課金は組織単位ですが、無料プロジェクト数は組織を分けても増えません。現在の2プロジェクトを継続する前提では、3件目のホスト型Free作成を許す一般的な方法は確認できません。無料枠回避のための複数アカウント作成や名義変更は提案しません。特例の可否は公式サポートに問い合わせる必要があり、承認される保証はありません。
@@ -25,7 +31,7 @@
 - https://supabase.com/docs/guides/local-development/database-migrations
 - https://supabase.com/docs/guides/self-hosting
 
-## GitHub診断
+## GitHub診断（権限追加前の記録）
 
 本人認証のユーザー名はsarumarugouki。リポジトリ情報のpermissionsはadmin=true/push=trueです。これだけで連携トークンのContents書込を証明することはできません。ブランチ一覧ではmainとdevelop/v1.1のprotected=false、rulesets一覧は空でした。
 
