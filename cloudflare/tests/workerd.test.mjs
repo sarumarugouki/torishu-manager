@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {build} from 'esbuild';import {Miniflare} from 'miniflare';import {seed} from '../local/fixtures.mjs';
 test('Actual workerd + D1: migration, roles, save, replay, CAS, tenant, logout',async()=>{
  await build({entryPoints:['local/worker.mjs'],outfile:'build/local.mjs',bundle:true,format:'esm',platform:'neutral'});
- const mf=new Miniflare({workers:[{name:'torishu-local',modules:true,scriptPath:'build/local.mjs',compatibilityDate:'2026-12-01',d1Databases:['DB'],bindings:{RUNTIME_MODE:'local-test'}}]});
+ const mf=new Miniflare({enableDevRegistry:false,workers:[{config:{name:'torishu-local',compatibilityDate:'2026-12-01',manifest:{mainModule:'index.mjs',modules:{'index.mjs':{type:'esm',contents:fs.readFileSync('build/local.mjs','utf8')}}},env:{DB:{type:'d1',id:'isolated-local-db'},RUNTIME_MODE:{type:'text',value:'local-test'}}}}]});
  try{const db=await mf.getD1Database('DB');await db.exec(fs.readFileSync('migrations/0001_foundation.sql','utf8'));await seed(db);
  const call=async(path,{cookie,body,who}={})=>{const r=await mf.dispatchFetch('http://localhost/api/'+path,{method:body===undefined?'GET':'POST',headers:{Origin:'http://localhost','Content-Type':'application/json',...(cookie?{Cookie:cookie}:{}),...(who?{'X-Local-Identity':who}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};};
  assert.equal((await call('stores')).status,401);let owner;
