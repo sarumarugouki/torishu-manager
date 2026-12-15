@@ -1,0 +1,11 @@
+node_modules/
+.local/
+.wrangler/
+dist/
+.env*
+.dev.vars*
+*.sqlite*
+*.csv
+*.zip
+private-inputs/
+test-results/

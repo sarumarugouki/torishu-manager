@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "torishu-manager-local-only",
+  "main": "local/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "assets": {"directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"], "not_found_handling": "single-page-application"},
+  "d1_databases": [{"binding": "DB", "database_name": "torishu-manager-local-only", "database_id": "00000000-0000-0000-0000-000000000001", "migrations_dir": "migrations"}],
+  "vars": {"RUNTIME_MODE": "local-test"}
+}

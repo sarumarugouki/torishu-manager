@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "torishu-manager-api-dev",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "assets": {"directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"], "not_found_handling": "single-page-application"},
+  "d1_databases": [{"binding": "DB", "database_name": "torishu-manager-dev", "database_id": "APPROVAL_REQUIRED_DO_NOT_DEPLOY", "migrations_dir": "migrations"}],
+  "vars": {"AUTH_PROVIDER": "unconfigured"}
+}

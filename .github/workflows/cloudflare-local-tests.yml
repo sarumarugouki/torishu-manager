@@ -1,0 +1,29 @@
+name: Cloudflare local runtime tests
+on:
+  push:
+    branches: [develop/cloudflare-v1.1]
+    paths: ['cloudflare/**', '.github/workflows/cloudflare-local-tests.yml']
+permissions:
+  contents: read
+jobs:
+  local-runtime:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --ignore-scripts
+      - run: npm rebuild esbuild workerd
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:cloudflare
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-lock
+          path: cloudflare/package-lock.json
+          retention-days: 3
