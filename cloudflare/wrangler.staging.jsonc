@@ -40,6 +40,7 @@
   "vars": {
     "AUTH_PROVIDER": "firebase",
     "FIREBASE_PROJECT_ID": "torishu-manager"
-  }
+  },
+  "workers_dev": true,
+  "preview_urls": false
 }
-

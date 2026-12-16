@@ -4,3 +4,12 @@ test('30秒・非表示停止・復帰時即時取得・重複取得防止',asyn
 test('通信失敗時のバックオフ',async()=>{let delay;const p=new Poller({clock:{setTimeout(f,d){delay=d;},clearTimeout(){}},visible:()=>true,check:async()=>{throw Error('offline');}});p.start();await p.tick();assert.equal(delay,60000);await p.tick();assert.equal(delay,120000);p.stop();});
 test('再送要求IDは同じ内容で維持・成功後は破棄・ログアウト後は保存不能',async()=>{const data=initial(),requests=[];const client={call:async(path,b)=>{if(!b)return {data:structuredClone(data),revision:0,revisions:{settings:1,reports:{},products:Object.fromEntries(data.products.map(p=>[p.id,1]))},next:null};requests.push(b);if(requests.length===1)throw Error('offline');return {saved:true};}};const repo=new StoreRepository(client,'store-a');const next=await repo.load();next.settings.name='架空変更';await assert.rejects(repo.commit(next));await repo.commit(next);assert.equal(requests[0].requestId,requests[1].requestId);assert.equal(repo.pending,null);repo.clear();await assert.rejects(repo.commit(next));});
 test('通信失敗したログアウトは再起動時も保留し、失効確認まで店舗を開かない',async()=>{const data=new Map([[logoutKey,'1']]),storage={getItem:k=>data.get(k),removeItem:k=>data.delete(k)};await assert.rejects(finishPendingLogout({call:async()=>{throw Error('offline');}},storage));assert.equal(data.get(logoutKey),'1');await finishPendingLogout({call:async()=>{throw Object.assign(Error('expired'),{status:401});}},storage);assert.equal(data.has(logoutKey),false);data.set(logoutKey,'1');let called=false;await finishPendingLogout({call:async()=>{called=true;}},storage);assert.equal(called,true);assert.equal(data.has(logoutKey),false);});
+
+import {readFile} from 'node:fs/promises';
+test('配信HTMLは商品編集・日報詳細・保存通知に必要な共有UIを提供する',async()=>{
+ const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+ assert.match(html,/<dialog\b[^>]*\bid=["']modal["'][^>]*>\s*<\/dialog>/i,'商品編集と日報詳細には閉じたdialogが必要');
+ assert.match(html,/<div\b(?=[^>]*\bid=["']toast["'])(?=[^>]*\brole=["']status["'])(?=[^>]*\baria-live=["']polite["'])[^>]*>/i,'保存成功・失敗の通知領域を支援技術にも伝える');
+ for(const id of ['app','cloudbar','modal','toast'])assert.equal([...html.matchAll(new RegExp('\\bid=["\\\']'+id+'["\\\']','g'))].length,1,`${id}を重複させない`);
+ assert.ok(html.indexOf('id="modal"')<html.indexOf('src="entry.js"'),'アプリ起動前に共有UIを配置する');
+});
