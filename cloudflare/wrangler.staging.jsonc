@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "torishu-manager-staging",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ],
+    "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "torishu-manager-staging-db",
+      "database_id": "7bec9df7-f1e5-40c2-949a-ece197fc6f37",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "EDGE_RATE_LIMITER",
+      "namespace_id": "1202612161",
+      "simple": {
+        "limit": 2000,
+        "period": 60
+      }
+    },
+    {
+      "name": "API_RATE_LIMITER",
+      "namespace_id": "1202612162",
+      "simple": {
+        "limit": 300,
+        "period": 60
+      }
+    }
+  ],
+  "vars": {
+    "AUTH_PROVIDER": "firebase",
+    "FIREBASE_PROJECT_ID": "torishu-manager"
+  }
+}
+
