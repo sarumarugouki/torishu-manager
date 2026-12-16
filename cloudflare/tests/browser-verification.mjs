@@ -30,6 +30,10 @@ async function snapshot(){const r=await ctx.request.get(local+'/api/stores/store
 try{
  for(let n=0;n<100;n++){try{if((await fetch(local+'/api/config')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
  await run('検証環境: Firebaseログイン画面・配信ファイル一致','Cloudflare staging / unauthenticated',async()=>{
+  for(let attempt=0;attempt<30;attempt++){
+   if(await (await ctx.request.get(live+'/app.js')).text()===await fs.readFile('public/app.js','utf8'))break;
+   await new Promise(r=>setTimeout(r,2000));
+  }
   const html=await (await ctx.request.get(live+'/')).text();
   assert.equal(html,await fs.readFile('public/index.html','utf8'));
   for(const file of ['app.js','entry.js'])assert.equal(await (await ctx.request.get(live+'/'+file)).text(),await fs.readFile('public/'+file,'utf8'),file+' does not match tested source');
@@ -110,6 +114,7 @@ try{
   await page.getByRole('button',{name:/store-a \/ owner/}).click();
   await page.getByRole('button',{name:'確認して実行',exact:true}).click();
   assert.equal(await page.locator('[name=notes]').inputValue(),'架空の未保存入力・復旧テスト');
+  assert.equal(await page.locator('#productForm:visible').count(),0,'closed product editor must not reappear during report recovery');
   await page.locator('#saveDraft').click();await text('#toast','下書きを保存しました');
  });
  await run('ログアウト・再ログイン後の保存済みデータ保持','local SQLite compatibility / fixture auth',async()=>{
@@ -153,7 +158,7 @@ try{
  });
 }finally{
  await ctx.setOffline(false).catch(()=>{});
- await fs.writeFile('test-results/browser-results.json',JSON.stringify({baseCommit:'d8bb6d41996297495d081e8d39270fcff7ccd7d0',note:'No Firebase passwords or staff data used. Local fixture results do not prove live Firebase/D1 writes.',results},null,2));
+ await fs.writeFile('test-results/browser-results.json',JSON.stringify({baseCommit:'d8bb6d41996297495d081e8d39270fcff7ccd7d0',testedCommit:process.env.GITHUB_SHA||null,note:'No Firebase passwords or staff data used. Local fixture results do not prove live Firebase/D1 writes.',results},null,2));
  await browser.close();server.kill();
 }
 if(results.some(r=>r.status==='failure'))process.exitCode=1;
