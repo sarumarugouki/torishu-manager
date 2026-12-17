@@ -4,7 +4,7 @@ const server=spawn(process.execPath,['local/server.mjs'],{stdio:'pipe'}),browser
 const local='http://127.0.0.1:4182';page.on('dialog',d=>d.accept());
 async function run(name,fn){try{await fn();results.push({name,status:'success'});}catch(x){results.push({name,status:'failure',error:x.message,diagnostic:await page.evaluate(()=>({toast:document.querySelector('#toast')?.textContent,productError:document.querySelector('#productError')?.textContent,invalid:[...document.querySelectorAll(':invalid')].map(x=>({name:x.name,message:x.validationMessage}))})).catch(()=>null)});}console.log(JSON.stringify(results.at(-1)));await page.screenshot({path:'test-results/catalog-'+results.length+'.png',fullPage:true});}
 const nav=async name=>page.locator('[data-go="'+name+'"]:visible').first().click();
-function bytes(ext,id){const w=X.utils.book_new();X.utils.book_append_sheet(w,X.utils.aoa_to_sheet([['架空説明'],['商品ID','バリエーションID','商品名','価格','商品コード'],[id,'','架空ブラウザ取込品'+ext,130,'0009']]),'商品');return Buffer.from(X.write(w,{type:'array',bookType:ext==='xls'?'biff8':'xlsx'}));}
+function bytes(ext,id){const w=X.utils.book_new();X.utils.book_append_sheet(w,X.utils.aoa_to_sheet([['架空説明'],['商品ID','バリエーションID','商品名','価格','商品コード','税設定','価格設定'],[id,'','架空ブラウザ取込品'+ext,130,'0009','内税','通常']]),'商品');return Buffer.from(X.write(w,{type:'array',bookType:ext==='xls'?'biff8':'xlsx'}));}
 try{for(let i=0;i<100;i++){try{if((await fetch(local+'/api/config')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
  await page.goto(local);await page.getByRole('button',{name:'経営者・管理者（検証）',exact:true}).click();await page.getByRole('button',{name:/store-a \/ owner/}).click();
  for(const ext of ['xls','xlsx'])await run('実Excel '+ext+' のブラウザ解析・プレビュー・保存',async()=>{

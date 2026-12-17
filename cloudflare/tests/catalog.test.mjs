@@ -40,3 +40,5 @@ test('取込: 同時再送は1回のみ、改変要求ID再利用拒否、同時
  assert.equal((await x.call('stores/store-a/catalog-apply',c,{...body,correction:true})).status,409);
  const a=payload([{source:source('x'),unit:'個'}]),z=payload([{source:source('z'),unit:'個'}]),pa=await x.call('stores/store-a/catalog-preview',c,a),pz=await x.call('stores/store-a/catalog-preview',c,z);
  const rr=await Promise.all([x.call('stores/store-a/catalog-apply',c,{...a,token:pa.data.token,requestId:crypto.randomUUID()}),x.call('stores/store-a/catalog-apply',c,{...z,token:pz.data.token,requestId:crypto.randomUUID()})]);assert.deepEqual(rr.map(r=>r.status).sort(),[200,409]);x.db.close();});
+
+test('取込: 税設定・価格方式の未設定を通常・内税と推測しない',async()=>{const x=await setup(),c=await x.login('owner');for(const extra of [{tax:null},{priceMode:null},{tax:'外税'}]){const r=await x.call('stores/store-a/catalog-preview',c,payload([{source:{...source(),...extra},unit:'本'}]));assert.equal(r.data.rows[0].status,'review');}assert.equal(x.db.db.prepare('SELECT count(*) n FROM air_catalog').get().n,0);x.db.close();});

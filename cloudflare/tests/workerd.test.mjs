@@ -11,7 +11,7 @@ test('Actual workerd + D1: migration, roles, save, replay, CAS, tenant, logout',
  let saved=await call('stores/store-a/changes',{cookie:owner,body:payload});assert.equal(saved.status,200,JSON.stringify(saved));assert.equal((await call('stores/store-a/changes',{cookie:owner,body:payload})).status,200);
  const edit=()=>({...payload,requestId:crypto.randomUUID(),changes:{...payload.changes,reports:[{value:{...r,cash:2},expected:1}]}});const rr=await Promise.all([call('stores/store-a/changes',{cookie:owner,body:edit()}),call('stores/store-a/changes',{cookie:owner,body:edit()})]);assert.deepEqual(rr.map(x=>x.status).sort(),[200,409]);
  const {sourceRow}=await import('../public/catalog-model.js');
- const batch={rows:[{source:sourceRow({externalId:'synthetic-workerd-001',variationId:'v1',name:'架空workerd取込品',price:'120'}),unit:'本'}],fileHash:'a'.repeat(64),correction:false};
+ const batch={rows:[{source:sourceRow({externalId:'synthetic-workerd-001',variationId:'v1',name:'架空workerd取込品',price:'120',tax:'内税',priceMode:'通常'}),unit:'本'}],fileHash:'a'.repeat(64),correction:false};
  const preview=await call('stores/store-a/catalog-preview',{cookie:owner,body:batch});assert.equal(preview.status,200);
  const body={...batch,token:preview.data.token,requestId:crypto.randomUUID()};
  const imported=await call('stores/store-a/catalog-apply',{cookie:owner,body});assert.equal(imported.status,200,JSON.stringify(imported));assert.equal((await call('stores/store-a/catalog-apply',{cookie:owner,body})).status,200);

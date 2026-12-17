@@ -13,9 +13,9 @@ export function sourceRow(raw){
 }
 export function confirmedPrice(r){
  if(r.deleted&&r.deleted!=='削除しない')throw Error('削除指定は自動反映しません');
- if(r.priceMode&&r.priceMode!=='通常')throw Error('部門打ち・量り売りは要確認です');
+ if(r.priceMode!=='通常')throw Error('部門打ち・量り売りは要確認です');
  if(r.price2!==null&&r.price2!=='')throw Error('複数税率価格は要確認です');
- if(r.tax==='外税')throw Error('外税価格は税込換算を推測しません');
+ if(r.tax!=='内税'&&r.taxRate!=='非課税')throw Error('税設定不明・外税価格は税込換算を推測しません');
  if(r.price===null||!/^\d+$/.test(r.price))throw Error('販売価格を確定できません');
  const p=Number(r.price);if(!Number.isSafeInteger(p)||p<0||p>100000000)throw Error('販売価格が範囲外です');return p;
 }

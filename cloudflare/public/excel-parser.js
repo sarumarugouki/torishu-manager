@@ -48,7 +48,7 @@ export function parseWorkbook(wb,X){
    if(!map)continue;
    const source={},issues=[];let nonempty=false;
    for(const [key,ci]of Object.entries(map)){
-    const c=ws[X.utils.encode_cell({r:ri,c:ci})],v=textCell(c,X);source[key]=v.value;
+    const c=ws[X.utils.encode_cell({r:ri,c:ci})],v=textCell(c,X);source[key]=v.numeric&&['price','price2','cost'].includes(key)?String(c.v):v.value;
     if(v.value!==null&&v.value!=='')nonempty=true;if(v.error)issues.push(key+':'+v.error);
     if(['externalId','variationId','code','barcode'].includes(key)&&v.numeric&&(!/^0+$/.test(v.format||'')))issues.push(key+':数値セルのため先頭ゼロ・桁数を確認してください');
    }
