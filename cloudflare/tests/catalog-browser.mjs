@@ -11,7 +11,7 @@ try{for(let i=0;i<100;i++){try{if((await fetch(local+'/api/config')).ok)break;}c
   await nav('products');await page.locator('#catalogImport').click();await page.locator('.catalog-dialog input[type=file]').setInputFiles({name:'synthetic.'+ext,mimeType:'application/octet-stream',buffer:bytes(ext,'browser-'+ext)});
   await page.locator('.catalog-dialog tbody tr').waitFor();await page.locator('.catalog-dialog [data-unit="0"]').selectOption('本');await page.locator('[data-preview]').click();
   await page.locator('[data-save]:not([disabled])').waitFor();await page.locator('[data-save]').click();await page.locator('[data-status]').filter({hasText:'取込完了'}).waitFor();
-  const r=await ctx.request.get(local+'/api/stores/store-a/snapshot'),data=await r.json(),p=data.data.products.find(p=>p.name==='架空ブラウザ取込品'+ext);assert.ok(p);assert.equal(p.showReport,false);assert.equal(p.managePreparation,false);assert.equal(p.cost,null);
+  const r=await ctx.request.get(local+'/api/stores/store-a/snapshot'),data=await r.json(),p=data.data.products.find(p=>p.name==='架空ブラウザ取込品'+ext);assert.ok(p);assert.equal(p.externalId,'browser-'+ext);await page.locator('.tablewrap').filter({hasText:'Air商品ID: browser-'+ext}).first().waitFor();assert.equal(p.showReport,false);assert.equal(p.managePreparation,false);assert.equal(p.cost,null);
   await page.locator('[data-close]').click();
  });
  await run('複数Excelのドラッグ＆ドロップ・プレビュー・保存',async()=>{
