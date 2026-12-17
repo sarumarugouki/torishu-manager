@@ -14,6 +14,14 @@ try{for(let i=0;i<100;i++){try{if((await fetch(local+'/api/config')).ok)break;}c
   const r=await ctx.request.get(local+'/api/stores/store-a/snapshot'),data=await r.json(),p=data.data.products.find(p=>p.name==='架空ブラウザ取込品'+ext);assert.ok(p);assert.equal(p.showReport,false);assert.equal(p.managePreparation,false);assert.equal(p.cost,null);
   await page.locator('[data-close]').click();
  });
+ await run('複数Excelのドラッグ＆ドロップ・プレビュー・保存',async()=>{
+  await nav('products');await page.locator('#catalogImport').click();
+  const input=[{name:'synthetic-drop.xls',bytes:[...bytes('xls','drop-xls')]},{name:'synthetic-drop.xlsx',bytes:[...bytes('xlsx','drop-xlsx')]}];
+  await page.locator('[data-drop]').evaluate((el,files)=>{const transfer=new DataTransfer();for(const f of files)transfer.items.add(new File([new Uint8Array(f.bytes)],f.name));el.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));},input);
+  await page.waitForFunction(()=>document.querySelectorAll('.catalog-dialog tbody tr').length===2);
+  await page.locator('[data-unit="0"]').selectOption('個');await page.locator('[data-unit="1"]').selectOption('個');await page.locator('[data-preview]').click();await page.locator('[data-save]:not([disabled])').waitFor();await page.locator('[data-save]').click();await page.locator('[data-status]').filter({hasText:'取込完了'}).waitFor();
+  await page.locator('[data-close]').click();
+ });
  await run('5チェック独立保存と新規日報対象絞り込み',async()=>{
   await nav('products');const p=(await (await ctx.request.get(local+'/api/stores/store-a/snapshot')).json()).data.products.find(p=>p.name==='架空ブラウザ取込品xls');
   await page.locator('[data-product="'+p.id+'"]').click();await page.locator('#productForm [name=showReport]').check();await page.locator('#productForm [name=managePreparation]').check();await page.locator('#productForm [name=manageWaste]').check();await page.locator('#productForm [name=manageInventory]').uncheck();await page.locator('#productForm [name=carry]').check();await page.locator('#productForm button.primary').click();await page.locator('#toast').filter({hasText:'商品を保存しました'}).waitFor();
