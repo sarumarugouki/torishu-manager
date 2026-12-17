@@ -1,2 +1,2 @@
 importScripts('./vendor/xlsx.full.min.js');
-(async()=>{const {readExcel}=await import('./excel-parser.js');self.onmessage=e=>{try{self.postMessage({result:readExcel(e.data.bytes,e.data.name,self.XLSX)});}catch(x){self.postMessage({error:x.message});}};self.postMessage({ready:true});})().catch(x=>self.postMessage({error:x.message}));
+(async()=>{const {readExcel}=await import('./excel-parser.js');self.onmessage=e=>{try{self.postMessage({result:readExcel(e.data.bytes,e.data.name,self.XLSX,{metadataOnly:e.data.metadataOnly===true})});}catch(x){self.postMessage({error:x.message,sheets:x.sheets,elapsedMs:x.elapsedMs});}};self.postMessage({ready:true});})().catch(()=>self.postMessage({error:'Excel解析を開始できません'}));

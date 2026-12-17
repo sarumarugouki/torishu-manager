@@ -1,12 +1,13 @@
+import {LIMITS} from './excel-parser.js';
 import {externalKey} from './catalog-model.js';
 const e=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
 const names={new:'新規',update:'更新',unchanged:'変更なし',review:'要確認',error:'エラー',ready:'解析済み'};
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).map(n=>n.toString(16).padStart(2,'0')).join('');
 export async function parseFile(file){
- if(!/\.(xls|xlsx)$/i.test(file.name)||file.size>8*1024*1024)throw Error('8MB以下の.xls/.xlsxを指定してください');
+ if(!/\.(xls|xlsx)$/i.test(file.name)||file.size>LIMITS.fileBytes)throw Error('8MB以下の.xls/.xlsxを指定してください');
  const bytes=await file.arrayBuffer(),fileHash=await sha(bytes);
  return new Promise((resolve,reject)=>{
-  const w=new Worker(new URL('./excel-worker.js',import.meta.url)),timer=setTimeout(()=>finish('解析が30秒を超えました'),30000);
+  const w=new Worker(new URL('./excel-worker.js',import.meta.url)),timer=setTimeout(()=>finish('解析が45秒を超えました'),LIMITS.timeoutMs);
   const finish=(err,r)=>{clearTimeout(timer);w.terminate();err?reject(Error(err)):resolve({...r,fileHash});};
   w.onerror=()=>finish('Excel解析を開始できません');
   w.onmessage=ev=>{if(ev.data.ready)w.postMessage({name:file.name,bytes},[bytes]);else finish(ev.data.error,ev.data.result);};
