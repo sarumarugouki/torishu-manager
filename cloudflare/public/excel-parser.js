@@ -75,8 +75,9 @@ function inspect(wb,X,start,budget){
    const field=aliases[norm(c.v)];if(!field)return;
    if(!byRow.has(pos.r))byRow.set(pos.r,[]);byRow.get(pos.r).push({column:pos.c+1,label:String(c.v).split('※')[0].trim(),field});
   });
+  const headerCandidates=[...byRow].sort((a,b)=>a[0]-b[0]).filter(([,cols])=>cols.length>=2).map(([r,columns])=>({row:r+1,columns:columns.sort((a,b)=>a.column-b.column)}));
   const headerDetails=[...byRow].sort((a,b)=>a[0]-b[0]).filter(([,cols])=>['externalId','name','price'].every(k=>cols.some(c=>c.field===k))).map(([r,columns])=>({row:r+1,columns:columns.sort((a,b)=>a.column-b.column),duplicate:new Set(columns.map(c=>c.field)).size!==columns.length}));
-  return {name,range:ws['!fullref']||ws['!ref']||null,headers:headerDetails.map(h=>h.row),headerDetails,role:excludedSheet(name)?'reference':headerDetails.length?'candidate':'reference'};
+  return {name,range:ws['!fullref']||ws['!ref']||null,headers:headerDetails.map(h=>h.row),headerDetails,headerCandidates,role:excludedSheet(name)?'reference':headerDetails.length?'candidate':'reference'};
  });
 }
 function choose(sheets){
@@ -148,7 +149,7 @@ export function readExcel(bytes,name,X,options={}){
  const start=now(),kind=signature(bytes,name);if(kind==='xlsx')checkZip(bytes);
  const base={type:'array',cellFormula:true,cellNF:true,cellHTML:false,cellStyles:false,sheetStubs:false,bookVBA:false,bookDeps:false,dense:false,WTF:false};
  let probe;try{probe=X.read(new Uint8Array(bytes),{...base,sheetRows:LIMITS.headerRows});}catch{throw Error('Excelを読み取れません。破損・暗号化・未対応形式を確認してください');}
- const probeBudget={cells:0,bytes:0},sheets=inspect(probe,X,start,probeBudget),selected=choose(sheets);
+ const probeBudget={cells:0,bytes:0},sheets=inspect(probe,X,start,probeBudget);let selected;try{selected=choose(sheets);}catch(e){e.sheets=sheets.map(sheetStats);e.elapsedMs=Math.round(now()-start);throw e;}
  // Only the target sheets are read in full. Do not truncate at 20k rows or derive limits from a styled range.
  probe=null;checkTime(start);
  let full={Sheets:{}};if(selected.length)try{full=X.read(new Uint8Array(bytes),{...base,sheets:selected});}catch{throw Error('商品シートを読み取れません。破損・暗号化を確認してください');}

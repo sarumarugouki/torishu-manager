@@ -31,6 +31,8 @@ test('Excel: 32006行40列・大量書式・9シートのXLSを加工せず疎�
 test('Excel: 記載例だけを商品化しない・主シートのヘッダーを必須確認',()=>{
  const w=X.utils.book_new();X.utils.book_append_sheet(w,X.utils.aoa_to_sheet([['商品ID','商品名','価格'],['fake','架空',1]]),'記載例');assert.equal(parseWorkbook(w,X).rows.length,0);
  X.utils.book_append_sheet(w,X.utils.aoa_to_sheet([['主シートだがヘッダーがない']]),'商品情報一括編集');assert.throws(()=>parseWorkbook(w,X),/ヘッダー/);
+ w.Sheets['商品情報一括編集']=X.utils.aoa_to_sheet([['商品ID','商品名','未対応列'],['SYNTHETIC-PRIVATE-ID','SYNTHETIC-PRIVATE-NAME',1]]);
+ try{readExcel(X.write(w,{type:'array',bookType:'biff8'}),'synthetic.xls',X,{metadataOnly:true});assert.fail('must reject missing price header');}catch(e){assert.match(e.message,/ヘッダー/);assert.equal(e.sheets.length,2);assert.equal(e.sheets[1].headerCandidates[0].row,1);assert.ok(!JSON.stringify(e.sheets).includes('SYNTHETIC-PRIVATE'));}
 });
 test('Excel: 実商品データ件数・推定メモリ・ZIP展開上限は維持',()=>{
  const w=workbook(),s=w.Sheets['架空商品'];s.A4={t:'s',v:'x'.repeat(70*1024*1024)};assert.throws(()=>parseWorkbook(w,X),/推定メモリ/);
