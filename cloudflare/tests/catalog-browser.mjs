@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';import fs from 'node:fs/promises';import vm from 'node:vm';import {spawn} from 'node:child_process';import {chromium} from '../.browser-tools/node_modules/playwright/index.mjs';
+const context={};vm.createContext(context);vm.runInContext(await fs.readFile('public/vendor/xlsx.full.min.js','utf8'),context);const X=context.XLSX;
+const server=spawn(process.execPath,['local/server.mjs'],{stdio:'pipe'}),browser=await chromium.launch({headless:true}),ctx=await browser.newContext({viewport:{width:1440,height:1000}}),page=await ctx.newPage(),results=[];
+const local='http://127.0.0.1:4182';page.on('dialog',d=>d.accept());
+async function run(name,fn){try{await fn();results.push({name,status:'success'});}catch(x){results.push({name,status:'failure',error:x.message});}console.log(JSON.stringify(results.at(-1)));await page.screenshot({path:'test-results/catalog-'+results.length+'.png',fullPage:true});}
+const nav=async name=>page.locator('[data-go="'+name+'"]:visible').first().click();
+function bytes(ext,id){const w=X.utils.book_new();X.utils.book_append_sheet(w,X.utils.aoa_to_sheet([['架空説明'],['商品ID','バリエーションID','商品名','価格','商品コード'],[id,'','架空ブラウザ取込品'+ext,130,'0009']]),'商品');return Buffer.from(X.write(w,{type:'array',bookType:ext==='xls'?'biff8':'xlsx'}));}
+try{for(let i=0;i<100;i++){try{if((await fetch(local+'/api/config')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
+ await page.goto(local);await page.getByRole('button',{name:'経営者・管理者（検証）',exact:true}).click();await page.getByRole('button',{name:/store-a \/ owner/}).click();
+ for(const ext of ['xls','xlsx'])await run('実Excel '+ext+' のブラウザ解析・プレビュー・保存',async()=>{
+  await nav('products');await page.locator('#catalogImport').click();await page.locator('.catalog-dialog input[type=file]').setInputFiles({name:'synthetic.'+ext,mimeType:'application/octet-stream',buffer:bytes(ext,'browser-'+ext)});
+  await page.locator('.catalog-dialog tbody tr').waitFor();await page.locator('.catalog-dialog [data-unit="0"]').selectOption('本');await page.locator('[data-preview]').click();
+  await page.locator('[data-save]:not([disabled])').waitFor();await page.locator('[data-save]').click();await page.locator('[data-status]').filter({hasText:'取込完了'}).waitFor();
+  const r=await ctx.request.get(local+'/api/stores/store-a/snapshot'),data=await r.json(),p=data.data.products.find(p=>p.name==='架空ブラウザ取込品'+ext);assert.ok(p);assert.equal(p.showReport,false);assert.equal(p.managePreparation,false);assert.equal(p.cost,null);
+  await page.locator('[data-close]').click();
+ });
+ await run('5チェック独立保存と新規日報対象絞り込み',async()=>{
+  await nav('products');const p=(await (await ctx.request.get(local+'/api/stores/store-a/snapshot')).json()).data.products.find(p=>p.name==='架空ブラウザ取込品xls');
+  await page.locator('[data-product="'+p.id+'"]').click();await page.locator('#productForm [name=showReport]').check();await page.locator('#productForm [name=managePreparation]').check();await page.locator('#productForm [name=manageWaste]').check();await page.locator('#productForm [name=manageInventory]').uncheck();await page.locator('#productForm [name=carry]').check();await page.locator('#productForm button.primary').click();await page.locator('#toast').filter({hasText:'商品を保存しました'}).waitFor();
+  const snap=(await (await ctx.request.get(local+'/api/stores/store-a/snapshot')).json()).data.products.find(x=>x.id===p.id);assert.equal(snap.showReport,true);assert.equal(snap.managePreparation,true);assert.equal(snap.manageWaste,true);assert.equal(snap.manageInventory,false);assert.equal(snap.carry,true);assert.equal(snap.cost,null);
+  await nav('report');assert.equal(await page.locator('input[name$=".prepared"]').count(),4);
+ });
+ await run('一括登録ダイアログのPC・タブレット・スマートフォン幅',async()=>{
+  for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:950});await nav('products');await page.locator('#catalogImport').click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('[data-close]').click();}
+ });
+}finally{await fs.writeFile('test-results/catalog-browser.json',JSON.stringify({testedCommit:process.env.GITHUB_SHA,scope:'local fixture authentication only; no staging connection',results},null,2));await browser.close();server.kill();}
+if(results.some(r=>r.status==='failure'))process.exitCode=1;

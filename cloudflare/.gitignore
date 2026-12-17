@@ -12,3 +12,8 @@ test-results/
 build/
 backups/
 private-backup*
+
+public/vendor/
+*.xls
+*.xlsx
+.browser-tools/

@@ -1,9 +1,11 @@
 {
   "name": "torishu-manager-cloudflare",
   "private": true,
-  "version": "1.1.0-dev.1",
+  "version": "1.2.0-dev.1",
   "type": "module",
-  "engines": {"node": ">=24"},
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "test": "node --test core.test.mjs tests/api.test.mjs tests/client.test.mjs",
     "test:cloudflare": "node --test tests/workerd.test.mjs tests/identity.test.mjs",
@@ -12,8 +14,16 @@
     "dev": "wrangler dev --config wrangler.local.jsonc --local --ip 127.0.0.1 --port 4183",
     "db:local": "wrangler d1 migrations apply DB --local --config wrangler.local.jsonc",
     "seed:local": "node scripts/seed-local.mjs",
-    "capacity": "node scripts/capacity.mjs"
+    "capacity": "node scripts/capacity.mjs",
+    "test:catalog": "node --test tests/catalog.test.mjs tests/excel.test.mjs"
   },
-  "dependencies": {"jose": "6.1.3", "@auth0/auth0-spa-js": "2.31.0"},
-  "devDependencies": {"wrangler": "4.173.1", "miniflare": "5.20261208.1", "esbuild": "0.27.0"}
+  "dependencies": {
+    "jose": "6.1.3",
+    "@auth0/auth0-spa-js": "2.31.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1",
+    "miniflare": "5.20261208.1",
+    "esbuild": "0.27.0"
+  }
 }

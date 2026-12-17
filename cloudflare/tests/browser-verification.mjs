@@ -13,7 +13,7 @@ const browser=await chromium.launch({headless:true});
 const ctx=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'Asia/Tokyo',acceptDownloads:true});
 let page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
 async function run(name,target,fn){
- try{await fn();results.push({name,target,status:'success'});}
+ try{await fn();results.push({name,target,status:process.env.SKIP_LIVE_STAGING&&target.startsWith('Cloudflare')?'skipped':'success'});}
  catch(e){results.push({name,target,status:'failure',error:e.message});}
  await page.screenshot({path:'test-results/'+String(results.length).padStart(2,'0')+'.png',fullPage:true}).catch(()=>{});
  console.log(JSON.stringify(results.at(-1)));
@@ -30,6 +30,7 @@ async function snapshot(){const r=await ctx.request.get(local+'/api/stores/store
 try{
  for(let n=0;n<100;n++){try{if((await fetch(local+'/api/config')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
  await run('検証環境: Firebaseログイン画面・配信ファイル一致','Cloudflare staging / unauthenticated',async()=>{
+  if(process.env.SKIP_LIVE_STAGING)return;
   for(let attempt=0;attempt<30;attempt++){
    if(await (await ctx.request.get(live+'/app.js')).text()===await fs.readFile('public/app.js','utf8'))break;
    await new Promise(r=>setTimeout(r,2000));
@@ -44,6 +45,7 @@ try{
   assert.equal(await page.getByRole('button',{name:/（検証）/}).count(),0);
  });
  await run('検証環境: 未認証APIとローカル検証認証の拒否','Cloudflare staging / unauthenticated',async()=>{
+  if(process.env.SKIP_LIVE_STAGING)return;
   for(const path of ['/api/me','/api/stores','/api/stores/staging-a/snapshot','/api/stores/staging-a/labor?date=2026-12-17','/api/stores/staging-a/products']){
    const r=await ctx.request.get(live+path);assert.equal(r.status(),401,path);assert.deepEqual(Object.keys(await r.json()),['error']);
   }
@@ -51,6 +53,7 @@ try{
   assert.equal(r.status(),401);
  });
  await run('検証環境: ログイン画面のPC・タブレット・スマートフォン幅','Cloudflare staging / unauthenticated',async()=>{
+  if(process.env.SKIP_LIVE_STAGING)return;
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow at '+width);

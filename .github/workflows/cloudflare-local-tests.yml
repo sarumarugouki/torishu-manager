@@ -1,7 +1,7 @@
 name: Cloudflare local runtime tests
 on:
   push:
-    branches: [develop/cloudflare-v1.1]
+    branches: [develop/cloudflare-v1.1, develop/cloudflare-v1.2]
     paths: ['cloudflare/**', '.github/workflows/cloudflare-local-tests.yml']
 permissions:
   contents: read
@@ -20,6 +20,7 @@ jobs:
       - run: npm rebuild esbuild workerd
       - run: npm run build
       - run: npm test
+      - run: npm run test:catalog
       - run: npm run test:cloudflare
       - run: npm run db:local
         env:
@@ -48,7 +49,11 @@ jobs:
       - run: npm rebuild esbuild workerd
       - run: npm install --prefix .browser-tools --no-package-lock --ignore-scripts playwright@1.66.0
       - run: node .browser-tools/node_modules/playwright/cli.js install --with-deps chromium
+      - run: npm run build
       - run: node tests/browser-verification.mjs
+        env:
+          SKIP_LIVE_STAGING: '1'
+      - run: node tests/catalog-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
