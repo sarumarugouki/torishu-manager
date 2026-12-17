@@ -1,0 +1,18 @@
+name: Live staging access checks
+on:
+  push:
+    branches: [develop/cloudflare-v1.1]
+    paths: ['verification/staging-access.test.mjs', '.github/workflows/staging-access-checks.yml']
+permissions:
+  contents: read
+jobs:
+  live-staging-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify actual staging access denials without credentials or database writes
+        run: node --test verification/staging-access.test.mjs
