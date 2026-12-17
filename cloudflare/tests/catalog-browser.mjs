@@ -18,7 +18,10 @@ try{for(let i=0;i<100;i++){try{if((await fetch(local+'/api/config')).ok)break;}c
   await nav('products');const p=(await (await ctx.request.get(local+'/api/stores/store-a/snapshot')).json()).data.products.find(p=>p.name==='架空ブラウザ取込品xls');
   await page.locator('[data-product="'+p.id+'"]').click();await page.locator('#productForm [name=showReport]').check();await page.locator('#productForm [name=managePreparation]').check();await page.locator('#productForm [name=manageWaste]').check();await page.locator('#productForm [name=manageInventory]').uncheck();await page.locator('#productForm [name=carry]').check();await page.locator('#productForm button.primary').click();await page.locator('#toast').filter({hasText:'商品を保存しました'}).waitFor();
   const snap=(await (await ctx.request.get(local+'/api/stores/store-a/snapshot')).json()).data.products.find(x=>x.id===p.id);assert.equal(snap.showReport,true);assert.equal(snap.managePreparation,true);assert.equal(snap.manageWaste,true);assert.equal(snap.manageInventory,false);assert.equal(snap.carry,true);assert.equal(snap.cost,null);
-  await nav('report');assert.equal(await page.locator('input[name$=".prepared"]').count(),4);
+  await nav('calendar');
+  const existing=(await (await ctx.request.get(local+'/api/stores/store-a/snapshot')).json()).data.reports.map(r=>r.date);
+  const candidates=await page.locator('[data-date]').evaluateAll(els=>els.map(e=>e.dataset.date));const unused=candidates.find(d=>!existing.includes(d));assert.ok(unused);
+  await page.locator('[data-date="'+unused+'"]').click();assert.equal(await page.locator('input[name$=".prepared"]').count(),4);
  });
  await run('一括登録ダイアログのPC・タブレット・スマートフォン幅',async()=>{
   for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:950});await nav('products');await page.locator('#catalogImport').click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('[data-close]').click();}

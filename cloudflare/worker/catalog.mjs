@@ -28,17 +28,18 @@ export async function catalogAPI(route,req,db,m,s,read,h){
   if(existing&&raw.linkId&&raw.linkId!==existing.product_id){status='error';message='既存の外部ID紐付けは変更できません';}
   let product=null;
   if(target){
-   product=await one(db,'SELECT * FROM products WHERE store_id=? AND id=?',m.store_id,target);
+   product=await one(db,'SELECT p.*,pr.amount previous_price FROM products p JOIN product_prices pr ON pr.store_id=p.store_id AND pr.product_id=p.id WHERE p.store_id=? AND p.id=?',m.store_id,target);
    if(!product){status='error';message='所属店舗の商品が見つかりません';}
    if(!existing&&await one(db,'SELECT product_id FROM air_catalog WHERE store_id=? AND product_id=?',m.store_id,target)){status='error';message='商品には別の外部IDが紐付け済みです';}
   }else if(!raw.unit){status='review';message=message||'管理単位を選択してください';}
   if(existing&&existing.fingerprint===fingerprint&&status==='update')status='unchanged';
-  plans.push({source:r,unit:raw.unit,linkId:raw.linkId,productId:target,expected:product?.revision??0,externalRevision:existing?.revision??0,sourceJSON,fingerprint,price,status,message});
+  plans.push({source:r,unit:raw.unit,linkId:raw.linkId,productId:target,expected:product?.revision??0,externalRevision:existing?.revision??0,sourceJSON,fingerprint,price,status,message,before:product?{name:product.name,price:product.previous_price}:null});
  }
+ const targets=new Map();for(const p of plans){if(!p.productId)continue;if(targets.has(p.productId)){for(const x of [p,targets.get(p.productId)]){x.status='error';x.message='同じ内部商品IDへの複数紐付けはできません';}}else targets.set(p.productId,p);}
  const checksum=await hash(canonical(normalized.map(r=>r.source))),prior=await one(db,'SELECT id FROM catalog_batches WHERE store_id=? AND checksum=? LIMIT 1',m.store_id,checksum);
  if(prior&&plans.some(p=>p.status==='update')&&!b.correction)for(const p of plans)if(p.status==='update'){p.status='review';p.message='過去に取り込んだ内容です。訂正取込を確認してください';}
  const token=await hash(canonical({normalized,revision,correction:b.correction,fileHash:b.fileHash,plans:plans.map(p=>[p.fingerprint,p.expected,p.externalRevision,p.status])}));
- if(route==='catalog-preview')return json({token,revision,rows:plans.map(p=>({source:p.source,productId:p.productId,status:p.status,message:p.message})),prior:!!prior});
+ if(route==='catalog-preview')return json({token,revision,rows:plans.map(p=>({source:p.source,productId:p.productId,status:p.status,message:p.message,expected:p.expected,externalRevision:p.externalRevision,before:p.before})),prior:!!prior});
  if(b.token!==token)fail(409,'プレビュー後に変更されました。再確認してください');
  if(plans.some(p=>!['new','update','unchanged'].includes(p.status)))fail(400,'要確認・エラー行は保存できません');
  if(plans.every(p=>p.status==='unchanged'))return json({saved:true,alreadyImported:true});

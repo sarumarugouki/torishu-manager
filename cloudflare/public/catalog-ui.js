@@ -35,8 +35,8 @@ export function openCatalogImport(rt,refresh){
  d.querySelector('[data-preview]').onclick=async()=>{
   if(busy)return;busy=true;invalidate();
   try{const selected=rows.filter(x=>x.selected&&x.status==='ready');if(!selected.length)throw Error('登録対象を選択してください');
-   for(let i=0;i<selected.length;i+=5){const group=selected.slice(i,i+5),payload={rows:group.map(x=>({source:x.source,unit:x.unit,linkId:x.linkId})),fileHash:group[0].fileHash,correction:d.querySelector('[data-correction]').checked},preview=await rt.client.call(api('catalog-preview'),payload);
-    group.forEach((x,j)=>{d.querySelector('[data-result="'+rows.indexOf(x)+'"]').textContent=names[preview.rows[j].status]+' '+preview.rows[j].message;});plans.push({group,payload,preview});
+   for(let i=0;i<selected.length;i+=5){const group=selected.slice(i,i+5),payload={rows:group.map(x=>({source:x.source,unit:x.unit,linkId:x.linkId})),fileHash:group.every(x=>x.fileHash===group[0].fileHash)?group[0].fileHash:await sha(new TextEncoder().encode(group.map(x=>x.fileHash).join(':'))),correction:d.querySelector('[data-correction]').checked},preview=await rt.client.call(api('catalog-preview'),payload);
+    group.forEach((x,j)=>{d.querySelector('[data-result="'+rows.indexOf(x)+'"]').textContent=names[preview.rows[j].status]+' '+preview.rows[j].message+' / 名称 '+(preview.rows[j].before?.name??'新規')+' → '+x.source.name+' / 価格 '+(preview.rows[j].before?.price??'未登録')+' → '+x.source.price;});plans.push({group,payload,preview});
    }
    const okay=plans.every(p=>p.preview.rows.every(x=>['new','update','unchanged'].includes(x.status)));d.querySelector('[data-save]').disabled=!okay;
    status(okay?'差分確認後に登録してください。独自チェック・既存日報は保持します':'要確認の管理単位・紐付けを選ぶか対象から外し、再プレビューしてください');
@@ -47,7 +47,7 @@ export function openCatalogImport(rt,refresh){
   try{while(plans.length){const p=plans[0];if(!pending){const next=await rt.client.call(api('catalog-preview'),p.payload);if(JSON.stringify(next.rows)!==JSON.stringify(p.preview.rows))throw Error('差分が変わりました。再プレビューしてください');pending={...p.payload,token:next.token,requestId:crypto.randomUUID()};}
     await rt.client.call(api('catalog-apply'),pending);pending=null;plans.shift();for(const x of p.group){x.selected=false;x.status='unchanged';x.message='保存済み';}
    }await refresh();draw();status('取込完了。管理対象は商品編集で設定してください');
-  }catch(x){status('保存できません：'+x.message+'。保存済み部分は保持。通信復帰後に同じボタンで再試行できます');d.querySelector('[data-save]').disabled=false;}finally{busy=false;}
+  }catch(x){if(x.status===409||/再プレビュー/.test(x.message)){invalidate();status('競合しました。保存済み部分は保持。もう一度プレビューして差分を確認してください');}else{status('保存できません：'+x.message+'。保存済み部分は保持。通信復帰後に同じボタンで再試行できます');d.querySelector('[data-save]').disabled=false;}}finally{busy=false;}
  };
  d.querySelector('[data-history]').onclick=async()=>{try{const rr=await rt.client.call(api('catalog-history'));status(rr.map(x=>new Date(x.created_at).toLocaleString('ja-JP')+' 新規'+x.new_count+' 更新'+x.updated_count+' 変更なし'+x.unchanged_count).join(' / ')||'取込履歴はありません');}catch(x){status(x.message);}};
  const close=()=>{if(busy){status('処理中です');return;}if(rows.some(x=>x.selected)&&!confirm('未登録プレビューを閉じますか？ 原本は変更されません。'))return;d.close();};
