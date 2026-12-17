@@ -17,3 +17,5 @@ public/vendor/
 *.xls
 *.xlsx
 .browser-tools/
+
+excel-checker/

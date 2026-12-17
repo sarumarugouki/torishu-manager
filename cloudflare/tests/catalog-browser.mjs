@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import fs from 'node:fs/promises';import vm from 'node:vm';import {spawn} from 'node:child_process';import {chromium} from '../.browser-tools/node_modules/playwright/index.mjs';
+import assert from 'node:assert/strict';import fs from 'node:fs/promises';import vm from 'node:vm';import {pathToFileURL} from 'node:url';import path from 'node:path';import {spawn} from 'node:child_process';import {chromium} from '../.browser-tools/node_modules/playwright/index.mjs';
 const context={};vm.createContext(context);vm.runInContext(await fs.readFile('public/vendor/xlsx.full.min.js','utf8'),context);const X=context.XLSX;
 const server=spawn(process.execPath,['local/server.mjs'],{stdio:'pipe'}),browser=await chromium.launch({headless:true}),ctx=await browser.newContext({viewport:{width:1440,height:1000}}),page=await ctx.newPage(),results=[];
 const local='http://127.0.0.1:4182';page.on('dialog',d=>d.accept());
@@ -30,6 +30,10 @@ try{for(let i=0;i<100;i++){try{if((await fetch(local+'/api/config')).ok)break;}c
   const existing=(await (await ctx.request.get(local+'/api/stores/store-a/snapshot')).json()).data.reports.map(r=>r.date);
   const candidates=await page.locator('[data-date]').evaluateAll(els=>els.map(e=>e.dataset.date));const unused=candidates.find(d=>!existing.includes(d));assert.ok(unused);
   await page.locator('[data-date="'+unused+'"]').click();assert.equal(await page.locator('input[name$=".prepared"]').count(),4);
+ });
+ await run('通信しない構造確認ページをfile URLで操作',async()=>{
+  const p=await ctx.newPage(),network=[];p.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url());});
+  try{await p.goto(pathToFileURL(path.resolve('excel-checker/index.html')).href);await p.locator('input[type=file]').setInputFiles({name:'synthetic.xls',mimeType:'application/vnd.ms-excel',buffer:bytes('xls','PRIVATE-ID-NOT-FOR-OUTPUT')});await p.locator('pre').filter({hasText:'candidateRows'}).waitFor();const output=await p.locator('pre').textContent();assert.equal(JSON.parse(output).analysis.candidateRows,1);assert.ok(!output.includes('PRIVATE-ID-NOT-FOR-OUTPUT'));assert.ok(!output.includes('架空ブラウザ取込品'));assert.deepEqual(network,[]);}finally{await p.close();}
  });
  await run('一括登録ダイアログのPC・タブレット・スマートフォン幅',async()=>{
   for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:950});await nav('products');await page.locator('#catalogImport').click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('[data-close]').click();}
