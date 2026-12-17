@@ -20,5 +20,6 @@ export function confirmedPrice(r){
  const p=Number(r.price);if(!Number.isSafeInteger(p)||p<0||p>100000000)throw Error('販売価格が範囲外です');return p;
 }
 export function duplicateRows(rows){
- const seen=new Map();return rows.map(r=>{const key=externalKey(r.source);if(!seen.has(key)){seen.set(key,r);return r;}return {...r,status:'error',message:'同じ商品ID・バリエーションIDが複数あります'};});
+ const counts=new Map();for(const r of rows){if(!r.source?.externalId)continue;const k=externalKey(r.source);counts.set(k,(counts.get(k)||0)+1);}
+ return rows.map(r=>counts.get(externalKey(r.source))>1?{...r,status:'error',message:'同じ商品ID・バリエーションIDが複数あります'}:r);
 }
