@@ -32,7 +32,7 @@ export async function catalogAPI(route,req,db,m,s,read,h){
    if(!product){status='error';message='所属店舗の商品が見つかりません';}
    if(!existing&&await one(db,'SELECT product_id FROM air_catalog WHERE store_id=? AND product_id=?',m.store_id,target)){status='error';message='商品には別の外部IDが紐付け済みです';}
   }else if(!raw.unit){status='review';message=message||'管理単位を選択してください';}
-  if(existing&&existing.fingerprint===fingerprint&&status==='update')status='unchanged';
+  if(existing&&existing.fingerprint===fingerprint&&status==='update'&&product?.previous_price===price&&product?.name===r.name+[r.variation1,r.variation2].filter(Boolean).map(v=>' / '+v).join('')&&product?.category===(r.category||''))status='unchanged';
   plans.push({source:r,unit:raw.unit,linkId:raw.linkId,productId:target,expected:product?.revision??0,externalRevision:existing?.revision??0,sourceJSON,fingerprint,price,status,message,before:product?{name:product.name,price:product.previous_price}:null});
  }
  const targets=new Map();for(const p of plans){if(!p.productId)continue;if(targets.has(p.productId)){for(const x of [p,targets.get(p.productId)]){x.status='error';x.message='同じ内部商品IDへの複数紐付けはできません';}}else targets.set(p.productId,p);}
