@@ -58,6 +58,19 @@ try{for(let i=0;i<100;i++){try{if((await fetch(local+'/api/config')).ok)break;}c
    assert.ok(Number.isFinite(result.elapsedMs)&&result.elapsedMs>0);assert.ok(!output.includes('SYNTHETIC-PRIVATE'));assert.ok(!output.includes('SYNTHETIC-EXAMPLE'));assert.ok(!output.includes('0000012345678'));assert.deepEqual(requests,[]);
   }finally{await p.close();}
  });
+ await run('確認ファイル切替時に古い読込を破棄しWorkerの重複を防ぐ',async()=>{
+  const p=await ctx.newPage();try{
+   await p.goto(pathToFileURL(path.resolve('excel-checker/index.html')).href);
+   await p.evaluate(()=>{const original=File.prototype.arrayBuffer;File.prototype.arrayBuffer=async function(){if(this.name==='slow-synthetic.xls')await new Promise(r=>setTimeout(r,200));return original.call(this);};});
+   const slow=Buffer.from(X.write(largeWorkbook(X),{type:'array',bookType:'biff8',cellStyles:true,sheetStubs:true}));
+   await p.locator('input[type=file]').setInputFiles({name:'slow-synthetic.xls',mimeType:'application/vnd.ms-excel',buffer:slow});
+   await p.locator('input[type=file]').setInputFiles({name:'fast-synthetic.xls',mimeType:'application/vnd.ms-excel',buffer:bytes('xls','switch-private-id')});
+   await p.locator('pre').filter({hasText:'candidateRows'}).waitFor();
+   assert.equal(JSON.parse(await p.locator('pre').textContent()).analysis.candidateRows,1);
+   await p.waitForTimeout(500);
+   assert.equal(JSON.parse(await p.locator('pre').textContent()).analysis.candidateRows,1);
+  }finally{await p.close();}
+ });
  await run('一括登録ダイアログのPC・タブレット・スマートフォン幅',async()=>{
   for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:950});await nav('products');await page.locator('#catalogImport').click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('[data-close]').click();}
  });
