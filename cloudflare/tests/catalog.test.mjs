@@ -74,9 +74,9 @@ test('反映準備: 0004で全既存テーブル・権限・日報・明示0円�
  db.db.prepare("INSERT INTO sales_daily VALUES('store-b','2026-12-14','synthetic','received',1234,2,NULL)").run();
  db.db.prepare("INSERT INTO labor_entries VALUES('store-a','synthetic-labor','2026-12-14',NULL,60,1200,'received',NULL)").run();
  const names=db.db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(x=>x.name);
- const before=Object.fromEntries(names.map(t=>[t,db.db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()]));
+ const before=Object.fromEntries(names.map(t=>[t,db.db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all().map(r=>({...r}))]));
  await db.exec(fs.readFileSync('migrations/0004_catalog.sql','utf8'));
- for(const t of names){let after=db.db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all();if(t==='report_items')after=after.map(({product_name,product_code,...r})=>{assert.equal(product_name,null);assert.equal(product_code,null);return r;});assert.deepEqual(after,before[t],t);}
+ for(const t of names){let after=db.db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all().map(r=>({...r}));if(t==='report_items')after=after.map(({product_name,product_code,...r})=>{assert.equal(product_name,null);assert.equal(product_code,null);return r;});assert.deepEqual(after,before[t],t);}
  assert.deepEqual(db.db.prepare('PRAGMA foreign_key_check').all(),[]);
  assert.equal(db.db.prepare('SELECT count(*) n FROM product_management').get().n,before.products.length);
  assert.ok(db.db.prepare('SELECT * FROM product_management').all().every(r=>r.show_in_report===1&&r.manage_preparation===0&&r.manage_waste===0&&r.manage_inventory===0));
