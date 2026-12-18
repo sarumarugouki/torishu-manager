@@ -15,7 +15,7 @@
     "db:local": "wrangler d1 migrations apply DB --local --config wrangler.local.jsonc",
     "seed:local": "node scripts/seed-local.mjs",
     "capacity": "node scripts/capacity.mjs",
-    "test:catalog": "node --test tests/catalog.test.mjs tests/excel.test.mjs tests/header.test.mjs"
+    "test:catalog": "node --test tests/catalog.test.mjs tests/excel.test.mjs tests/header.test.mjs tests/air-template.test.mjs"
   },
   "dependencies": {
     "jose": "6.1.3",

@@ -1,3 +1,4 @@
+import {readExcel} from '../public/excel-parser.js';import {verifiedAirWorkbook} from './verified-air-headers.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {LocalD1} from '../local/d1.mjs';import {seed,verifyLocal} from '../local/fixtures.mjs';
 import {dispatch} from '../worker/api.mjs';import {sourceRow} from '../public/catalog-model.js';
@@ -45,3 +46,19 @@ test('取込: 税設定・価格方式の未設定を通常・内税と推測し
 
 test('取込: 外部内容が同じでも手動価格との差分を隠さず訂正確認',async()=>{const x=await setup(),c=await x.login('owner'),b=payload();await apply(x,c,b);const p=x.db.db.prepare('SELECT product_id FROM air_catalog').get();x.db.db.prepare('UPDATE product_prices SET amount=999 WHERE product_id=?').run(p.product_id);
  const preview=await x.call('stores/store-a/catalog-preview',c,b);assert.equal(preview.data.rows[0].status,'review');assert.equal(preview.data.rows[0].before.price,999);b.correction=true;assert.equal((await apply(x,c,b)).status,200);assert.equal(x.db.db.prepare('SELECT amount FROM product_prices WHERE product_id=?').get(p.product_id).amount,120);x.db.close();});
+
+test('実見出し→API: 外部原価/表示/旧コードと独自設定の分離・再取込保持',async()=>{
+ const vm=await import('node:vm'),context={};vm.createContext(context);vm.runInContext(fs.readFileSync('public/vendor/xlsx.full.min.js','utf8'),context);const X=context.XLSX;
+ const w=verifiedAirWorkbook(X),parse=()=>readExcel(X.write(w,{type:'array',bookType:'biff8'}),'synthetic.xls',X);
+ const x=await setup(),c=await x.login('owner'),initial=parse();assert.equal(initial.summary.importableCount,3);
+ const b=payload(initial.rows.map(r=>({source:r.source,unit:'本'})));assert.equal((await apply(x,c,b)).status,200);
+ let snapshot=(await x.call('stores/store-a/snapshot',c)).data,p=snapshot.data.products.find(p=>p.externalId==='SYNTHETIC-PRIVATE-001'&&p.variationId==='v1');assert.ok(p);assert.equal(p.cost,null);assert.equal(p.showReport,false);assert.equal(p.managePreparation,false);assert.equal(p.active,true);
+ const own={...p,cost:55,showReport:true,managePreparation:true,manageWaste:true,manageInventory:false,carry:true,active:false};
+ const saved=await x.call('stores/store-a/changes',c,{requestId:crypto.randomUUID(),changes:{reports:[],products:[{value:own,expected:snapshot.revisions.products[p.id]}],deleteReports:[],deleteProducts:[]}});
+ assert.equal(saved.status,200,JSON.stringify(saved));w.Sheets['商品情報一括編集'].Q5={t:'n',v:121};w.Sheets['商品情報一括編集'].S5={t:'n',v:199};w.Sheets['商品情報一括編集'].X5={t:'s',v:'表示'};
+ const again=payload(parse().rows.map(r=>({source:r.source,unit:'kg'})));assert.equal((await apply(x,c,again)).status,200);
+ snapshot=(await x.call('stores/store-a/snapshot',c)).data;p=snapshot.data.products.find(v=>v.id===p.id);
+ assert.equal(p.price,121);assert.equal(p.cost,55);assert.equal(p.unit,'本');assert.equal(p.showReport,true);assert.equal(p.managePreparation,true);assert.equal(p.manageWaste,true);assert.equal(p.manageInventory,false);assert.equal(p.carry,true);assert.equal(p.active,false);
+ const external=x.db.db.prepare('SELECT source_json FROM air_catalog WHERE store_id=? AND product_id=?').get('store-a',p.id);assert.equal(JSON.parse(external.source_json).cost,'199');assert.equal(JSON.parse(external.source_json).code,'000007');assert.notEqual(p.code,'OLD-NOT-CURRENT-0');
+ const priorCount=x.db.db.prepare('SELECT count(*) n FROM products').get().n;assert.equal((await apply(x,c,again)).data.alreadyImported,true);assert.equal(x.db.db.prepare('SELECT count(*) n FROM products').get().n,priorCount);x.db.close();
+});

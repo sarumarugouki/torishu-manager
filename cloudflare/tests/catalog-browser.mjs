@@ -1,3 +1,4 @@
+import {verifiedAirWorkbook} from './verified-air-headers.mjs';
 import {largeWorkbook} from './large-excel-fixture.mjs';
 import assert from 'node:assert/strict';import fs from 'node:fs/promises';import vm from 'node:vm';import {pathToFileURL} from 'node:url';import path from 'node:path';import {spawn} from 'node:child_process';import {chromium} from '../.browser-tools/node_modules/playwright/index.mjs';
 const context={};vm.createContext(context);vm.runInContext(await fs.readFile('public/vendor/xlsx.full.min.js','utf8'),context);const X=context.XLSX;
@@ -98,8 +99,19 @@ try{for(let i=0;i<100;i++){try{if((await fetch(local+'/api/config')).ok)break;}c
    X.utils.book_append_sheet(w,X.utils.aoa_to_sheet([[],[],[],headers,body]),'商品情報一括編集');
    await p.goto(pathToFileURL(path.resolve('excel-checker/index.html')).href);await p.locator('input[type=file]').setInputFiles({name:'synthetic-all40.xls',mimeType:'application/vnd.ms-excel',buffer:Buffer.from(X.write(w,{type:'array',bookType:'biff8'}))});
    await p.locator('pre').filter({hasText:'ヘッダー'}).waitFor();await p.locator('#headerConsent').check();await p.locator('#diagnose').click();await p.locator('pre').filter({hasText:'columnCount'}).waitFor();
-   const output=await p.locator('pre').textContent(),r=JSON.parse(output);assert.equal(r.checkerVersion,'1.2-header-4');assert.equal(r.diagnostic.columnCount,40);assert.equal(r.diagnostic.columns[0].columnLetter,'A');assert.equal(r.diagnostic.columns[39].columnLetter,'AN');assert.equal(r.diagnostic.columns[39].status,'unrecognized');assert.ok(!output.includes('SYNTHETIC-PRIVATE'));
+   const output=await p.locator('pre').textContent(),r=JSON.parse(output);assert.equal(r.checkerVersion,'1.2-import-5');assert.equal(r.diagnostic.columnCount,40);assert.equal(r.diagnostic.columns[0].columnLetter,'A');assert.equal(r.diagnostic.columns[39].columnLetter,'AN');assert.equal(r.diagnostic.columns[39].status,'unrecognized');assert.ok(!output.includes('SYNTHETIC-PRIVATE'));
    const downloadEvent=p.waitForEvent('download');await p.locator('#saveDiagnostic').click();const download=await downloadEvent;assert.equal(download.suggestedFilename(),'torishu-header-diagnostic.json');const stream=await download.createReadStream();let text='';for await(const chunk of stream)text+=chunk.toString();const saved=JSON.parse(text);assert.equal(saved.diagnostic.columns.length,40);assert.equal(saved.diagnostic.columns[6].cells[0].rawHeader,headers[6]);assert.ok(!text.includes('SYNTHETIC-PRIVATE'));assert.deepEqual(network,[]);
+  }finally{await p.close();}
+ });
+ await run('実見出し形式の通常解析: 必須認識・件数・理由・JSON保存・通信なし',async()=>{
+  const p=await ctx.newPage(),network=[];p.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url());});
+  try{
+   const w=verifiedAirWorkbook(X,{large:true});await p.goto(pathToFileURL(path.resolve('excel-checker/index.html')).href);
+   await p.locator('input[type=file]').setInputFiles({name:'synthetic-verified-large.xls',mimeType:'application/vnd.ms-excel',buffer:Buffer.from(X.write(w,{type:'array',bookType:'biff8',cellStyles:true,sheetStubs:true}))});
+   await p.locator('pre').filter({hasText:'importableCount'}).waitFor({timeout:50000});
+   const output=await p.locator('pre').textContent(),r=JSON.parse(output);assert.equal(r.checkerVersion,'1.2-import-5');assert.equal(r.analysis.importableCount,3);assert.equal(r.analysis.actualDataRows,3);assert.equal(r.analysis.uniqueProductIds,2);assert.equal(r.analysis.variationCount,2);assert.equal(r.analysis.reviewCount,0);assert.equal(r.analysis.errorCount,0);assert.equal(r.analysis.excludedSheets.length,8);assert.ok(r.analysis.excludedRows>31990);
+   assert.deepEqual(r.analysis.requiredRecognition[0].fields.map(f=>f.columns[0]),['C','G','Q']);for(const secret of ['SYNTHETIC-PRIVATE','架空正式名','架空レシート名','0000012345678'])assert.ok(!output.includes(secret));
+   const waitDownload=p.waitForEvent('download');await p.locator('#saveDiagnostic').click();const download=await waitDownload;assert.equal(download.suggestedFilename(),'torishu-excel-analysis.json');const stream=await download.createReadStream();let saved='';for await(const chunk of stream)saved+=chunk.toString();assert.equal(JSON.parse(saved).analysis.importableCount,3);assert.ok(!saved.includes('SYNTHETIC-PRIVATE'));assert.deepEqual(network,[]);
   }finally{await p.close();}
  });
  await run('一括登録ダイアログのPC・タブレット・スマートフォン幅',async()=>{

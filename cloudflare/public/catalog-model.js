@@ -1,6 +1,6 @@
 // Shared validation: browser preview and server. No workbook/raw file is sent to Workers.
 export const UNITS=['本','個','パック','kg','g','袋','箱'];
-export const SOURCE_FIELDS=['externalId','variationId','name','variation1','variation2','code','barcode','category','price','price2','priceMode','tax','taxRate','cost','deleted','visibility','salesUnit'];
+export const SOURCE_FIELDS=['externalId','variationId','name','variation1','variation2','code','barcode','category','price','price2','priceMode','tax','taxRate','cost','deleted','visibility','salesUnit','taxPriceMode'];
 export const externalKey=r=>JSON.stringify([r.externalId,r.variationId]);
 export const canonical=v=>JSON.stringify(v&&typeof v==='object'?Array.isArray(v)?v.map(x=>JSON.parse(canonical(x))):Object.fromEntries(Object.keys(v).sort().map(k=>[k,JSON.parse(canonical(v[k]))])):v);
 export function sourceRow(raw){
@@ -14,6 +14,7 @@ export function sourceRow(raw){
 export function confirmedPrice(r){
  if(r.deleted&&r.deleted!=='削除しない')throw Error('削除指定は自動反映しません');
  if(r.priceMode!=='通常')throw Error('部門打ち・量り売りは要確認です');
+ if(r.taxPriceMode&&r.taxPriceMode!=='統一した価格を設定')throw Error('税率別価格の設定は要確認です');
  if(r.price2!==null&&r.price2!=='')throw Error('複数税率価格は要確認です');
  if(r.tax!=='内税'&&r.taxRate!=='非課税')throw Error('税設定不明・外税価格は税込換算を推測しません');
  if(r.price===null||!/^\d+$/.test(r.price))throw Error('販売価格を確定できません');

@@ -1,13 +1,17 @@
-import {sourceRow,duplicateRows} from './catalog-model.js';
+import {sourceRow,duplicateRows,confirmedPrice,SOURCE_FIELDS} from './catalog-model.js';
 export const LIMITS=Object.freeze({fileBytes:8*1024*1024,sheets:30,headerRows:256,headerSegments:256,candidateRows:5000,materializedCells:600000,estimatedBytes:128*1024*1024,expandedZipBytes:64*1024*1024,zipEntries:2000,timeoutMs:45000});
 const aliases={
+ 'No.':'rowNumber','チェック結果':'checkResult','商品名(レシート用)':'receiptName','商品名(商品入力用)':'inputName','税率別価格':'taxPriceMode','自動発番(バーコード)':'barcodeAutoNumber','ポイント付与対象':'pointsEligible','レシート印字設定':'receiptPrint','登録番号印字設定':'registrationNumberPrint','備考':'notes','旧商品コード':'oldCode','分析タグ':'analysisTag',
  '商品ID':'externalId','バリエーションID':'variationId','商品名':'name',
  'バリエーション(種別1)':'variation1','バリエーション(種別2)':'variation2',
  '商品コード':'code','バーコード':'barcode','カテゴリー':'category','カテゴリ':'category',
  '価格':'price','販売価格':'price','価格2':'price2','価格設定':'priceMode','税設定':'tax',
  '適用税率':'taxRate','原価':'cost','削除設定':'deleted','表示/非表示':'visibility','販売単位':'salesUnit'
 };
-export const normalizeHeader=s=>String(s??'').normalize('NFKC').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[\s\u3000]/g,'').replace(/(?:※必須|\(必須\)|\[必須\]|【必須】|必須|\*)$/,'');
+// Verified Air header grammar; compare the remaining complete field name, never a substring.
+export const normalizeHeader=s=>String(s??'').normalize('NFKC').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').split('※')[0].replace(/[\s\u3000]/g,'').replace(/^(?:【必須】|\[必須\]|\(必須\)|\*)+/,'').replace(/(?:\(必須\)|\[必須\]|【必須】|必須|\*)+$/,'');
+const referenceFields=new Set(['rowNumber','checkResult','receiptName','inputName','barcodeAutoNumber','pointsEligible','receiptPrint','registrationNumberPrint','notes','oldCode','analysisTag']);
+const importField=field=>SOURCE_FIELDS.includes(field);
 const norm=normalizeHeader;
 const required=['externalId','name','price'];
 const fragments=new Set(['商品','名','販売','価格','1','2','※必須','必須','(必須)','[必須]']);
@@ -37,7 +41,7 @@ function bandColumns(ws,start,end,cols,merges,X,raw=false){
   const priceGroup=unique.length>1&&unique[0]==='価格'&&['1','2'].includes(unique.at(-1));
   const ambiguous=known.length>1;
   const field=ambiguous?null:priceGroup?direct:direct||(unique.length===1?last:null);
-  return {column:c+1,columnLetter:X.utils.encode_col(c),label:parts.join(' / '),normalizedHeader:joined,field:field??null,status:field?'recognized':ambiguous?'ambiguous':'unrecognized',cells};
+  return {column:c+1,columnLetter:X.utils.encode_col(c),label:parts.join(' / '),normalizedHeader:joined,field:field??null,status:field?'recognized':ambiguous?'ambiguous':'unrecognized',usage:field?(referenceFields.has(field)?'reference-only':'import'):null,cells};
  });
 }
 function canContinueHeader(ws,r,cols,merges,X){
@@ -121,7 +125,7 @@ function inspect(wb,X,start,budget){
    let last=r;
    if(!canContinueHeader(ws,r,colList,merges,X)&&bandColumns(ws,r,r,colList,merges,X).filter(c=>c.field).length<2)continue;
    while(last-r<2&&canContinueHeader(ws,last+1,colList,merges,X))last++;
-   const rawCols=bandColumns(ws,r,last,colList,merges,X),columns=rawCols.filter(c=>c.field).map(c=>({column:c.column,columnLetter:c.columnLetter,label:c.label,normalizedHeader:c.normalizedHeader,field:c.field}));
+   const rawCols=bandColumns(ws,r,last,colList,merges,X),columns=rawCols.filter(c=>c.field).map(c=>({column:c.column,columnLetter:c.columnLetter,label:c.label,normalizedHeader:c.normalizedHeader,field:c.field,usage:c.usage}));
    if(columns.length<2)continue;
    if(headerCandidates.some(h=>h.row<=r+1&&h.endRow>=last+1))continue;
    const duplicate=new Set(columns.map(c=>c.field)).size!==columns.length||rawCols.some(c=>c.status==='ambiguous');
@@ -139,12 +143,12 @@ function choose(sheets){
  }else for(const s of sheets)if(s.role==='candidate')s.role='product';
  return sheets.filter(s=>s.role==='product').map(s=>s.name);
 }
-function sheetStats(sheet){return {...sheet,rows:0,actualDataRows:0,candidateRows:0,uniqueProductIds:0,variationCount:0,variationRows:0,blankRows:0,nonProductRows:0,readyCount:0,reviewCount:0,errorCount:0};}
+function sheetStats(sheet){return {...sheet,rows:0,actualDataRows:0,candidateRows:0,uniqueProductIds:0,variationCount:0,variationRows:0,blankRows:0,nonProductRows:0,readyCount:0,reviewCount:0,errorCount:0,repeatedHeaderRows:0};}
 function analyze(wb,X,sheets,start,budget,metadataOnly){
  const rows=[],stats=sheets.map(sheetStats);
  for(const s of stats){
   if(s.role!=='product')continue;
-  const ws=wb.Sheets[s.name]||{},initial=s.headerDetails[0],columns=new Map(initial.columns.map(c=>[c.field,c.column-1]));
+  const ws=wb.Sheets[s.name]||{},initial=s.headerDetails[0],columns=new Map(initial.columns.filter(c=>importField(c.field)).map(c=>[c.field,c.column-1]));
   if(initial.duplicate){rows.push({sheet:s.name,row:initial.row,source:{},status:'error',message:'ヘッダーが重複しています'});continue;}
   const needed=new Set(columns.values()),byRow=new Map();
   // Sparse iteration only. !ref/!fullref area never drives per-cell work.
@@ -158,8 +162,8 @@ function analyze(wb,X,sheets,start,budget,metadataOnly){
    const found={};let duplicate=false;
    for(const [ci,c]of cells){if(c.f||c.F||typeof c.v!=='string')continue;const k=aliases[norm(c.v)];if(k){if(k in found)duplicate=true;found[k]=ci;}}
    if(['externalId','name','price'].every(k=>k in found)){
-    headerRows++;if(headerRows>LIMITS.headerSegments)throw Error('繰り返しヘッダーは256区間以下にしてください');occupied.add(ri);if(!s.headers.includes(ri+1)){s.headers.push(ri+1);s.headerDetails.push({row:ri+1,columns:[...cells].filter(([,c])=>typeof c.v==='string'&&aliases[norm(c.v)]).map(([ci,c])=>({column:ci+1,label:String(c.v).split('※')[0].trim(),field:aliases[norm(c.v)]})),duplicate});}
-    if(duplicate){rows.push({sheet:s.name,row:ri+1,source:{},status:'error',message:'ヘッダーが重複しています'});map=null;}else map=new Map(Object.entries(found));continue;
+    headerRows++;s.repeatedHeaderRows++;if(headerRows>LIMITS.headerSegments)throw Error('繰り返しヘッダーは256区間以下にしてください');occupied.add(ri);if(!s.headers.includes(ri+1)){s.headers.push(ri+1);s.headerDetails.push({row:ri+1,columns:[...cells].filter(([,c])=>typeof c.v==='string'&&aliases[norm(c.v)]).map(([ci,c])=>({column:ci+1,label:String(c.v).split('※')[0].trim(),field:aliases[norm(c.v)]})),duplicate});}
+    if(duplicate){rows.push({sheet:s.name,row:ri+1,source:{},status:'error',message:'ヘッダーが重複しています'});map=null;}else map=new Map(Object.entries(found).filter(([field])=>importField(field)));continue;
    }
    occupied.add(ri);
    if(!map){s.nonProductRows++;continue;}
@@ -174,6 +178,7 @@ function analyze(wb,X,sheets,start,budget,metadataOnly){
    }
    let status=issues.length?'review':'ready',message=issues.join(' / '),clean;
    try{clean=sourceRow(source);}catch(e){clean=source;status='review';message=[message,e.message].filter(Boolean).join(' / ');}
+   if(status==='ready')try{confirmedPrice(clean);}catch(e){status='review';message=e.message;}
    rows.push({sheet:s.name,row:ri+1,source:clean,status,message});s.rows++;
    if(source.externalId&&source.name)s.candidateRows++;
    if(rows.length>LIMITS.candidateRows)throw Error('実商品データは5000行以下にしてください');
@@ -187,7 +192,13 @@ function analyze(wb,X,sheets,start,budget,metadataOnly){
  const dedup=duplicateRows(rows);
  const summarize=rr=>({uniqueProductIds:new Set(rr.map(r=>r.source.externalId).filter(Boolean)).size,variationCount:new Set(rr.filter(r=>r.source.externalId&&r.source.variationId).map(r=>JSON.stringify([r.source.externalId,r.source.variationId]))).size,variationRows:rr.filter(r=>r.source.variationId).length,readyCount:rr.filter(r=>r.status==='ready').length,reviewCount:rr.filter(r=>r.status==='review').length,errorCount:rr.filter(r=>r.status==='error').length});
  for(const s of stats)Object.assign(s,summarize(dedup.filter(r=>r.sheet===s.name)));
- const summary={actualDataRows:stats.reduce((n,s)=>n+s.actualDataRows,0),candidateRows:stats.reduce((n,s)=>n+s.candidateRows,0),blankRows:stats.reduce((n,s)=>n+s.blankRows,0),nonProductRows:stats.reduce((n,s)=>n+s.nonProductRows,0),...summarize(dedup),materializedCellsScanned:budget.cells,estimatedCellBytes:budget.bytes};
+ const summary={actualDataRows:stats.reduce((n,s)=>n+s.actualDataRows,0),candidateRows:stats.reduce((n,s)=>n+s.candidateRows,0),blankRows:stats.reduce((n,s)=>n+s.blankRows,0),nonProductRows:stats.reduce((n,s)=>n+s.nonProductRows,0),...summarize(dedup),materializedCellsScanned:budget.cells,estimatedCellBytes:budget.bytes,importableCount:dedup.filter(r=>r.status==='ready').length,importableScope:'file-validation-only',withheldRows:dedup.filter(r=>r.status!=='ready').length};
+
+ summary.requiredRecognition=stats.filter(s=>s.role==='product').map(s=>({sheet:s.name,headerRows:s.headers,fields:required.map(field=>({field,recognized:s.headerDetails.some(h=>h.columns.some(c=>c.field===field)),columns:[...new Set(s.headerDetails.flatMap(h=>h.columns.filter(c=>c.field===field).map(c=>c.columnLetter||X.utils.encode_col(c.column-1))))]}))}));
+ summary.excludedRowReasons=[{reason:'blank-product-columns',count:summary.blankRows},{reason:'non-product-row',count:summary.nonProductRows},{reason:'repeated-header',count:stats.reduce((n,s)=>n+s.repeatedHeaderRows,0)}];
+ summary.excludedRows=summary.excludedRowReasons.reduce((n,r)=>n+r.count,0);
+ summary.excludedSheets=stats.filter(s=>s.role!=='product').map(s=>({sheet:s.name,reason:'reference-or-non-target-sheet',dataRows:null}));
+ summary.withheldReasons=Object.entries(dedup.filter(r=>r.status!=='ready').reduce((counts,r)=>{const reason=r.message||'確認が必要です';counts[reason]=(counts[reason]||0)+1;return counts;},{})).map(([reason,count])=>({reason,count}));
  const result={sheets:stats,summary,elapsedMs:Math.round((now()-start)*10)/10};
  if(!metadataOnly)result.rows=dedup;
  return result;
