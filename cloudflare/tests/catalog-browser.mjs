@@ -71,6 +71,26 @@ try{for(let i=0;i<100;i++){try{if((await fetch(local+'/api/config')).ok)break;}c
    assert.equal(JSON.parse(await p.locator('pre').textContent()).analysis.candidateRows,1);
   }finally{await p.close();}
  });
+ await run('見出し診断: 未認識文字列・列記号・不足項目を表示しデータを出さない',async()=>{
+  const p=await ctx.newPage(),network=[];p.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url());});
+  try{
+   const w=X.utils.book_new();X.utils.book_append_sheet(w,X.utils.aoa_to_sheet([[],[],[],['商品ID','商品名（レシート用）','価格1','価格2'],['SYNTHETIC-PRIVATE-ID','SYNTHETIC-PRIVATE-NAME',120,130]]),'商品情報一括編集');
+   const buffer=Buffer.from(X.write(w,{type:'array',bookType:'biff8'}));
+   await p.goto(pathToFileURL(path.resolve('excel-checker/index.html')).href);await p.locator('input[type=file]').setInputFiles({name:'synthetic-headers.xls',mimeType:'application/vnd.ms-excel',buffer});
+   await p.locator('pre').filter({hasText:'ヘッダー'}).waitFor();await p.locator('#headerConsent').check();await p.locator('#diagnose').click();
+   await p.locator('pre').filter({hasText:'header-band-1'}).waitFor();const output=await p.locator('pre').textContent(),r=JSON.parse(output).diagnostic;
+   assert.equal(r.columns[2].columnLetter,'C');assert.equal(r.columns[2].cells[0].rawHeader,'価格1');assert.equal(r.columns[2].field,null);assert.ok(r.missingRequired.includes('name'));assert.ok(r.missingRequired.includes('price'));assert.ok(!output.includes('SYNTHETIC-PRIVATE'));assert.deepEqual(network,[]);
+   await p.locator('#headerEnd').fill('5');await p.locator('#diagnose').click();await p.locator('pre').filter({hasText:'商品データ行'}).waitFor();assert.ok(!(await p.locator('pre').textContent()).includes('SYNTHETIC-PRIVATE'));
+  }finally{await p.close();}
+ });
+ await run('複数行・結合見出しをブラウザWorkerで解析',async()=>{
+  await nav('products');await page.locator('#catalogImport').click();
+  const w=X.utils.book_new(),s=X.utils.aoa_to_sheet([['商品ID','商品','販売','税設定','価格設定'],[null,'名','価格',null,null],['synthetic-multiline','架空の複数行検証品',130,'内税','通常']]);
+  s['!merges']=[{s:{r:0,c:0},e:{r:1,c:0}},{s:{r:0,c:3},e:{r:1,c:3}},{s:{r:0,c:4},e:{r:1,c:4}}];X.utils.book_append_sheet(w,s,'商品');
+  await page.locator('.catalog-dialog input[type=file]').setInputFiles({name:'synthetic-merged.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from(X.write(w,{type:'array',bookType:'xlsx'}))});
+  await page.waitForFunction(()=>document.querySelectorAll('.catalog-dialog tbody tr').length===1);
+  await page.locator('[data-unit="0"]').selectOption('本');await page.locator('[data-preview]').click();await page.locator('[data-save]:not([disabled])').waitFor();await page.locator('[data-save]').click();await page.locator('[data-status]').filter({hasText:'取込完了'}).waitFor();await page.locator('[data-close]').click();
+ });
  await run('一括登録ダイアログのPC・タブレット・スマートフォン幅',async()=>{
   for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:950});await nav('products');await page.locator('#catalogImport').click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('[data-close]').click();}
  });

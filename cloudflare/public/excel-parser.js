@@ -7,9 +7,51 @@ const aliases={
  '価格':'price','販売価格':'price','価格2':'price2','価格設定':'priceMode','税設定':'tax',
  '適用税率':'taxRate','原価':'cost','削除設定':'deleted','表示/非表示':'visibility','販売単位':'salesUnit'
 };
-const norm=s=>String(s??'').normalize('NFKC').replace(/[\s\u3000]/g,'').replace(/※.*$/,'').replace(/\*$/,'');
+export const normalizeHeader=s=>String(s??'').normalize('NFKC').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[\s\u3000]/g,'').replace(/(?:※必須|\(必須\)|\[必須\]|【必須】|必須|\*)$/,'');
+const norm=normalizeHeader;
+const required=['externalId','name','price'];
+const fragments=new Set(['商品','名','販売','価格','1','2','※必須','必須','(必須)','[必須]']);
+function headerText(c){
+ if(!c||c.f||c.F||c.t==='e')return null;
+ if(typeof c.v==='string')return {text:c.v,source:'v'};
+ if(c.v===undefined&&typeof c.w==='string')return {text:c.w,source:'w'};
+ return null;
+}
+function headerMerges(ws){return (ws['!merges']||[]).filter(m=>[m.s.r,m.e.r,m.s.c,m.e.c].every(Number.isInteger)&&m.s.r>=0&&m.s.c>=0&&m.e.r>=m.s.r&&m.e.c>=m.s.c&&m.s.r<LIMITS.headerRows&&m.e.r<LIMITS.headerRows&&m.e.c<256).slice(0,1024);}
+function anchorCell(ws,r,c,merges,X){
+ const m=merges.find(m=>m.s.r<=r&&m.e.r>=r&&m.s.c===c&&m.e.c===c);
+ return {cell:ws[X.utils.encode_cell({r:m?m.s.r:r,c})],row:m?m.s.r:r,column:c,merge:m};
+}
+function bandColumns(ws,start,end,cols,merges,X,raw=false){
+ return cols.map(c=>{
+  const parts=[],cells=[];const seen=new Set();
+  for(let r=start;r<=end;r++){
+   const a=anchorCell(ws,r,c,merges,X),address=X.utils.encode_cell({r:a.row,c:a.column});
+   if(seen.has(address))continue;seen.add(address);if(raw&&(a.row<start||a.row>end)){cells.push({row:r+1,address,rawHeader:null,normalizedHeader:null,anchorOutsideBand:true});continue;}
+   const t=headerText(a.cell);if(raw&&t&&t.text.length>500)throw Error('見出し文字数が上限を超えています');
+   cells.push({row:r+1,address,source:t?.source??null,...(raw?{rawHeader:t?.text??null,normalizedHeader:t?norm(t.text):null}:{}),hasFormula:!!(a.cell?.f||a.cell?.F)});
+   if(t?.text.trim())parts.push(t.text);
+  }
+  const unique=[...new Set(parts.map(norm).filter(Boolean))],joined=unique.join('');
+  const direct=aliases[joined],last=aliases[unique.at(-1)],known=[...new Set(unique.map(t=>aliases[t]).filter(Boolean))];
+  const priceGroup=unique.length>1&&unique[0]==='価格'&&['1','2'].includes(unique.at(-1));
+  const ambiguous=known.length>1;
+  const field=ambiguous?null:priceGroup?direct:direct||(unique.length===1?last:null);
+  return {column:c+1,columnLetter:X.utils.encode_col(c),label:parts.join(' / '),normalizedHeader:joined,field:field??null,status:field?'recognized':ambiguous?'ambiguous':'unrecognized',cells};
+ });
+}
+function canContinueHeader(ws,r,cols,merges,X){
+ let count=0;
+ for(const c of cols){
+  const cell=ws[X.utils.encode_cell({r,c})];if(!hasData(cell))continue;
+  const t=headerText(cell);if(!t||t.text.length>160)return false;
+  const n=norm(t.text);if(!aliases[n]&&!fragments.has(n)&&n!=='')return false;count++;
+ }
+ return count>0;
+}
+
 const now=()=>globalThis.performance?.now?.()??Date.now();
-const hasData=c=>!!c&&c.t!=='z'&&(!!c.f||!!c.F||(c.v!==undefined&&c.v!==null&&(typeof c.v!=='string'||c.v.trim()!=='')));
+const hasData=c=>!!c&&c.t!=='z'&&(!!c.f||!!c.F||((c.v!==undefined&&c.v!==null&&(typeof c.v!=='string'||c.v.trim()!==''))||(c.v===undefined&&typeof c.w==='string'&&c.w.trim()!=='')));
 const mainSheet=name=>/^商品(?:情報)?一括編集$/.test(norm(name));
 const excludedSheet=name=>/記載例|入力例|サンプル|説明|について|設定値|カテゴリ[ー]?一覧|販売単位一覧|分析タグ一覧|基本情報|適用税率/.test(norm(name));
 function checkTime(start){if(now()-start>LIMITS.timeoutMs)throw Error('解析が45秒を超えました');}
@@ -61,7 +103,7 @@ function scanCells(ws,X,start,budget,onCell){
   if(!/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(address))continue;
   const pos=X.utils.decode_cell(address);
   if(pos.r>1048575||pos.c>16383)throw Error('Excelセルアドレスが不正です');
-  budget.cells++;budget.bytes+=160+address.length*2+(typeof c.v==='string'?c.v.length*2:16)+(typeof c.f==='string'?c.f.length*2:0);
+  budget.cells++;budget.bytes+=160+address.length*2+(typeof c.v==='string'?c.v.length*2:16)+(typeof c.f==='string'?c.f.length*2:0)+(typeof c.w==='string'?c.w.length*2:0);
   if(budget.cells>LIMITS.materializedCells||budget.bytes>LIMITS.estimatedBytes)throw Error('実セル数・推定メモリが上限を超えています');
   onCell(c,pos);
  }
@@ -69,14 +111,23 @@ function scanCells(ws,X,start,budget,onCell){
 function inspect(wb,X,start,budget){
  if(!Array.isArray(wb.SheetNames)||wb.SheetNames.length>LIMITS.sheets)throw Error('シート数は30以下にしてください');
  return wb.SheetNames.map(name=>{
-  const ws=wb.Sheets[name]||{},byRow=new Map();
-  scanCells(ws,X,start,budget,(c,pos)=>{
-   if(pos.r>=LIMITS.headerRows||c.f||c.F||typeof c.v!=='string')return;
-   const field=aliases[norm(c.v)];if(!field)return;
-   if(!byRow.has(pos.r))byRow.set(pos.r,[]);byRow.get(pos.r).push({column:pos.c+1,label:String(c.v).split('※')[0].trim(),field});
-  });
-  const headerCandidates=[...byRow].sort((a,b)=>a[0]-b[0]).filter(([,cols])=>cols.length>=2).map(([r,columns])=>({row:r+1,columns:columns.sort((a,b)=>a.column-b.column)}));
-  const headerDetails=[...byRow].sort((a,b)=>a[0]-b[0]).filter(([,cols])=>['externalId','name','price'].every(k=>cols.some(c=>c.field===k))).map(([r,columns])=>({row:r+1,columns:columns.sort((a,b)=>a.column-b.column),duplicate:new Set(columns.map(c=>c.field)).size!==columns.length}));
+  const ws=wb.Sheets[name]||{},rowCells=new Map(),cols=new Set(),merges=headerMerges(ws);
+  scanCells(ws,X,start,budget,(c,pos)=>{if(pos.r>=LIMITS.headerRows||pos.c>=256)return;if(!rowCells.has(pos.r))rowCells.set(pos.r,[]);rowCells.get(pos.r).push(pos.c);cols.add(pos.c);});
+  const colList=[...cols].sort((a,b)=>a-b),headerCandidates=[],headerDetails=[];
+  const starts=new Set([...rowCells.keys()]);
+  for(const r of [...starts])if(r>0&&canContinueHeader(ws,r-1,colList,merges,X))starts.add(r-1);
+  for(const r of [...starts].sort((a,b)=>a-b)){
+   checkTime(start);
+   let last=r;
+   if(!canContinueHeader(ws,r,colList,merges,X)&&bandColumns(ws,r,r,colList,merges,X).filter(c=>c.field).length<2)continue;
+   while(last-r<2&&canContinueHeader(ws,last+1,colList,merges,X))last++;
+   const rawCols=bandColumns(ws,r,last,colList,merges,X),columns=rawCols.filter(c=>c.field).map(c=>({column:c.column,columnLetter:c.columnLetter,label:c.label,normalizedHeader:c.normalizedHeader,field:c.field}));
+   if(columns.length<2)continue;
+   if(headerCandidates.some(h=>h.row<=r+1&&h.endRow>=last+1))continue;
+   const duplicate=new Set(columns.map(c=>c.field)).size!==columns.length||rawCols.some(c=>c.status==='ambiguous');
+   const h={row:r+1,endRow:last+1,columns,duplicate,missingRequired:required.filter(k=>!columns.some(c=>c.field===k))};headerCandidates.push(h);
+   if(!h.missingRequired.length)headerDetails.push(h);
+  }
   return {name,range:ws['!fullref']||ws['!ref']||null,headers:headerDetails.map(h=>h.row),headerDetails,headerCandidates,role:excludedSheet(name)?'reference':headerDetails.length?'candidate':'reference'};
  });
 }
@@ -98,10 +149,10 @@ function analyze(wb,X,sheets,start,budget,metadataOnly){
   const needed=new Set(columns.values()),byRow=new Map();
   // Sparse iteration only. !ref/!fullref area never drives per-cell work.
   scanCells(ws,X,start,budget,(c,pos)=>{
-   if(pos.r<initial.row||!needed.has(pos.c))return;
+   if(pos.r<(initial.endRow??initial.row)||!needed.has(pos.c))return;
    if(!byRow.has(pos.r))byRow.set(pos.r,new Map());byRow.get(pos.r).set(pos.c,c);
   });
-  let map=columns,headerRows=0,lastRow=initial.row-1;const occupied=new Set();
+  let map=columns,headerRows=0,lastRow=(initial.endRow??initial.row)-1;const occupied=new Set();
   for(const [ri,cells]of [...byRow].sort((a,b)=>a[0]-b[0])){
    checkTime(start);lastRow=Math.max(lastRow,ri);
    const found={};let duplicate=false;
@@ -131,7 +182,7 @@ function analyze(wb,X,sheets,start,budget,metadataOnly){
   try{if(s.range)declaredLast=Math.max(lastRow,X.utils.decode_range(s.range).e.r);}catch{throw Error('シート範囲の形式が不正です');}
   if(declaredLast>1048575)throw Error('Excelの最大行数を超えています');
   // Blank means no content/formula in the mapped product columns; formatting is ignored.
-  s.blankRows=Math.max(0,declaredLast-(initial.row-1)-occupied.size);
+  s.blankRows=Math.max(0,declaredLast-((initial.endRow??initial.row)-1)-occupied.size);
  }
  const dedup=duplicateRows(rows);
  const summarize=rr=>({uniqueProductIds:new Set(rr.map(r=>r.source.externalId).filter(Boolean)).size,variationCount:new Set(rr.filter(r=>r.source.externalId&&r.source.variationId).map(r=>JSON.stringify([r.source.externalId,r.source.variationId]))).size,variationRows:rr.filter(r=>r.source.variationId).length,readyCount:rr.filter(r=>r.status==='ready').length,reviewCount:rr.filter(r=>r.status==='review').length,errorCount:rr.filter(r=>r.status==='error').length});
@@ -154,4 +205,32 @@ export function readExcel(bytes,name,X,options={}){
  probe=null;checkTime(start);
  let full={Sheets:{}};if(selected.length)try{full=X.read(new Uint8Array(bytes),{...base,sheets:selected});}catch{throw Error('商品シートを読み取れません。破損・暗号化を確認してください');}
  const budget={cells:0,bytes:0};try{return analyze(full,X,sheets,start,budget,!!options.metadataOnly);}catch(e){e.sheets=sheets.map(sheetStats);e.elapsedMs=Math.round(now()-start);throw e;}
+}
+
+export function diagnoseHeaderBand(bytes,name,X,options){
+ const started=now();signature(bytes,name);if(/\.xlsx$/i.test(name))checkZip(bytes);
+ const {sheetName,startRow,endRow,confirmHeaderOnly}=options||{};
+ if(confirmHeaderOnly!==true||typeof sheetName!=='string'||!Number.isInteger(startRow)||!Number.isInteger(endRow)||startRow<1||endRow<startRow||endRow>LIMITS.headerRows||endRow-startRow>2)throw Error('見出しのみの1〜3行を明示確認してください（先頭256行以内）');
+ let wb;try{wb=X.read(new Uint8Array(bytes),{type:'array',sheets:[sheetName],sheetRows:Math.min(endRow+1,LIMITS.headerRows),cellFormula:true,cellNF:true,cellHTML:false,cellStyles:false,sheetStubs:false,bookVBA:false,bookDeps:false,dense:false});}catch{throw Error('診断用のExcelを読み取れません');}
+ const ws=wb.Sheets[sheetName];if(!ws)throw Error('指定シートが見つかりません');
+ const merges=headerMerges(ws),budget={cells:0,bytes:0},colSet=new Set();
+ scanCells(ws,X,started,budget,(cell,pos)=>{if(pos.r>=startRow-1&&pos.r<=endRow-1&&pos.c<256)colSet.add(pos.c);});
+ for(const m of merges)if(m.s.r<=endRow-1&&m.e.r>=startRow-1)for(let c=m.s.c;c<=Math.min(m.e.c,255);c++)colSet.add(c);
+ const cols=[...colSet].sort((a,b)=>a-b),idCols=cols.filter(c=>{for(let r=startRow-1;r<endRow;r++){const t=headerText(anchorCell(ws,r,c,merges,X).cell);if(t&&aliases[norm(t.text)]==='externalId')return true;}return false;});
+ if(!idCols.length)throw Error('商品IDの見出しを含む範囲だけを診断してください');
+ for(let r=startRow-1;r<endRow;r++){
+  for(const c of idCols){const t=headerText(anchorCell(ws,r,c,merges,X).cell);if(t?.text.trim()&&aliases[norm(t.text)]!=='externalId')throw Error('商品データ行の可能性があるため見出し文字列を出力しません');}
+  for(const c of cols){const cell=ws[X.utils.encode_cell({r,c})];if(cell?.f||cell?.F)throw Error('数式を含む行の文字列診断は行いません');
+   if(cell?.t==='n'||cell?.t==='b'||cell?.t==='d'||typeof cell?.v==='string'&&/^\s*[+-]?[0-9][0-9,.]*(?:円)?\s*$/.test(cell.v))throw Error('数値等のデータ行の可能性があるため出力しません');
+  }
+ }
+ const columns=bandColumns(ws,startRow-1,endRow-1,cols,merges,X,true),fields=columns.filter(c=>c.field).map(c=>c.field);
+ const surrounding=[];
+ for(let r=Math.max(0,startRow-2);r<=Math.min(endRow,LIMITS.headerRows-1);r++){
+  const cells=[];for(const c of cols){const cell=ws[X.utils.encode_cell({r,c})];if(cell)cells.push({address:X.utils.encode_cell({r,c}),type:cell.t??'unknown',hasValue:hasData(cell),hasFormula:!!(cell.f||cell.F)});}
+  surrounding.push({row:r+1,scope:r>=startRow-1&&r<endRow?'confirmed-header':'structure-only',cells});
+ }
+ return {diagnosticVersion:'header-band-1',sheetName,range:ws['!fullref']||ws['!ref']||null,headerBand:{startRow,endRow},columns,
+ missingRequired:required.filter(k=>!fields.includes(k)),duplicateFields:fields.filter((k,i)=>fields.indexOf(k)!==i),
+ merges:merges.filter(m=>m.s.r<=endRow-1&&m.e.r>=startRow-1).map(m=>({range:X.utils.encode_range(m),anchor:X.utils.encode_cell(m.s),rows:m.e.r-m.s.r+1,columns:m.e.c-m.s.c+1})),surrounding,elapsedMs:Math.round((now()-started)*10)/10};
 }
