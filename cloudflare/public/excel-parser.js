@@ -209,14 +209,14 @@ export function readExcel(bytes,name,X,options={}){
 
 export function diagnoseHeaderBand(bytes,name,X,options){
  const started=now();signature(bytes,name);if(/\.xlsx$/i.test(name))checkZip(bytes);
- const {sheetName,startRow,endRow,confirmHeaderOnly}=options||{};
+ const {sheetName,startRow,endRow,confirmHeaderOnly,startColumn=1,endColumn=40}=options||{};
  if(confirmHeaderOnly!==true||typeof sheetName!=='string'||!Number.isInteger(startRow)||!Number.isInteger(endRow)||startRow<1||endRow<startRow||endRow>LIMITS.headerRows||endRow-startRow>2)throw Error('見出しのみの1〜3行を明示確認してください（先頭256行以内）');
+ if(!Number.isInteger(startColumn)||!Number.isInteger(endColumn)||startColumn<1||endColumn<startColumn||endColumn>256)throw Error('診断列はA〜IVの有効な範囲で指定してください');
  let wb;try{wb=X.read(new Uint8Array(bytes),{type:'array',sheets:[sheetName],sheetRows:Math.min(endRow+1,LIMITS.headerRows),cellFormula:true,cellNF:true,cellHTML:false,cellStyles:false,sheetStubs:false,bookVBA:false,bookDeps:false,dense:false});}catch{throw Error('診断用のExcelを読み取れません');}
  const ws=wb.Sheets[sheetName];if(!ws)throw Error('指定シートが見つかりません');
- const merges=headerMerges(ws),budget={cells:0,bytes:0},colSet=new Set();
- scanCells(ws,X,started,budget,(cell,pos)=>{if(pos.r>=startRow-1&&pos.r<=endRow-1&&pos.c<256)colSet.add(pos.c);});
- for(const m of merges)if(m.s.r<=endRow-1&&m.e.r>=startRow-1)for(let c=m.s.c;c<=Math.min(m.e.c,255);c++)colSet.add(c);
- const cols=[...colSet].sort((a,b)=>a-b),idCols=cols.filter(c=>{for(let r=startRow-1;r<endRow;r++){const t=headerText(anchorCell(ws,r,c,merges,X).cell);if(t&&aliases[norm(t.text)]==='externalId')return true;}return false;});
+ const merges=headerMerges(ws),budget={cells:0,bytes:0};
+ scanCells(ws,X,started,budget,()=>{});
+ const cols=Array.from({length:endColumn-startColumn+1},(_,i)=>startColumn-1+i),idCols=cols.filter(c=>{for(let r=startRow-1;r<endRow;r++){const t=headerText(anchorCell(ws,r,c,merges,X).cell);if(t&&aliases[norm(t.text)]==='externalId')return true;}return false;});
  if(!idCols.length)throw Error('商品IDの見出しを含む範囲だけを診断してください');
  for(let r=startRow-1;r<endRow;r++){
   for(const c of idCols){const t=headerText(anchorCell(ws,r,c,merges,X).cell);if(t?.text.trim()&&aliases[norm(t.text)]!=='externalId')throw Error('商品データ行の可能性があるため見出し文字列を出力しません');}
@@ -224,13 +224,18 @@ export function diagnoseHeaderBand(bytes,name,X,options){
    if(cell?.t==='n'||cell?.t==='b'||cell?.t==='d'||typeof cell?.v==='string'&&/^\s*[+-]?[0-9][0-9,.]*(?:円)?\s*$/.test(cell.v))throw Error('数値等のデータ行の可能性があるため出力しません');
   }
  }
- const columns=bandColumns(ws,startRow-1,endRow-1,cols,merges,X,true),fields=columns.filter(c=>c.field).map(c=>c.field);
+ const columns=bandColumns(ws,startRow-1,endRow-1,cols,merges,X,true).map(column=>({
+  ...column,
+  isBlank:column.cells.every(cell=>cell.rawHeader===null||cell.rawHeader===''),
+  cells:column.cells.map(cell=>({...cell,escapedHeader:cell.rawHeader===null||cell.rawHeader===undefined?null:JSON.stringify(cell.rawHeader),containsLineBreak:typeof cell.rawHeader==='string'&&/[\r\n]/.test(cell.rawHeader),hasRequiredMark:typeof cell.rawHeader==='string'&&/必須|[※*]/.test(cell.rawHeader)})),
+  mergedCells:merges.filter(m=>m.s.r<=endRow-1&&m.e.r>=startRow-1&&m.s.c<=column.column-1&&m.e.c>=column.column-1).map(m=>({range:X.utils.encode_range(m),anchor:X.utils.encode_cell(m.s)}))
+ })),fields=columns.filter(c=>c.field).map(c=>c.field);
  const surrounding=[];
  for(let r=Math.max(0,startRow-2);r<=Math.min(endRow,LIMITS.headerRows-1);r++){
   const cells=[];for(const c of cols){const cell=ws[X.utils.encode_cell({r,c})];if(cell)cells.push({address:X.utils.encode_cell({r,c}),type:cell.t??'unknown',hasValue:hasData(cell),hasFormula:!!(cell.f||cell.F)});}
   surrounding.push({row:r+1,scope:r>=startRow-1&&r<endRow?'confirmed-header':'structure-only',cells});
  }
- return {diagnosticVersion:'header-band-1',sheetName,range:ws['!fullref']||ws['!ref']||null,headerBand:{startRow,endRow},columns,
+ return {diagnosticVersion:'header-band-1',sheetName,range:ws['!fullref']||ws['!ref']||null,headerBand:{startRow,endRow,startColumn,endColumn,startColumnLetter:X.utils.encode_col(startColumn-1),endColumnLetter:X.utils.encode_col(endColumn-1)},columnCount:columns.length,columns,
  missingRequired:required.filter(k=>!fields.includes(k)),duplicateFields:fields.filter((k,i)=>fields.indexOf(k)!==i),
  merges:merges.filter(m=>m.s.r<=endRow-1&&m.e.r>=startRow-1).map(m=>({range:X.utils.encode_range(m),anchor:X.utils.encode_cell(m.s),rows:m.e.r-m.s.r+1,columns:m.e.c-m.s.c+1})),surrounding,elapsedMs:Math.round((now()-started)*10)/10};
 }

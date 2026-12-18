@@ -91,6 +91,17 @@ try{for(let i=0;i<100;i++){try{if((await fetch(local+'/api/config')).ok)break;}c
   await page.waitForFunction(()=>document.querySelectorAll('.catalog-dialog tbody tr').length===1);
   await page.locator('[data-unit="0"]').selectOption('本');await page.locator('[data-preview]').click();await page.locator('[data-save]:not([disabled])').waitFor();await page.locator('[data-save]').click();await page.locator('[data-status]').filter({hasText:'取込完了'}).waitFor();await page.locator('[data-close]').click();
  });
+ await run('40列見出し診断とJSON保存: 空欄・未認識・改行保持と通信なし',async()=>{
+  const p=await ctx.newPage(),network=[];p.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url());});
+  try{
+   const w=X.utils.book_new(),headers=Array(40).fill(null),body=Array(40).fill(null);headers[2]='商品ID';headers[6]='商品名\n※必須';headers[16]='価格1（未確認）';headers[39]='最終未認識見出し';body[2]='SYNTHETIC-PRIVATE-ID';body[6]='SYNTHETIC-PRIVATE-NAME';body[16]=123456;
+   X.utils.book_append_sheet(w,X.utils.aoa_to_sheet([[],[],[],headers,body]),'商品情報一括編集');
+   await p.goto(pathToFileURL(path.resolve('excel-checker/index.html')).href);await p.locator('input[type=file]').setInputFiles({name:'synthetic-all40.xls',mimeType:'application/vnd.ms-excel',buffer:Buffer.from(X.write(w,{type:'array',bookType:'biff8'}))});
+   await p.locator('pre').filter({hasText:'ヘッダー'}).waitFor();await p.locator('#headerConsent').check();await p.locator('#diagnose').click();await p.locator('pre').filter({hasText:'columnCount'}).waitFor();
+   const output=await p.locator('pre').textContent(),r=JSON.parse(output);assert.equal(r.checkerVersion,'1.2-header-4');assert.equal(r.diagnostic.columnCount,40);assert.equal(r.diagnostic.columns[0].columnLetter,'A');assert.equal(r.diagnostic.columns[39].columnLetter,'AN');assert.equal(r.diagnostic.columns[39].status,'unrecognized');assert.ok(!output.includes('SYNTHETIC-PRIVATE'));
+   const downloadEvent=p.waitForEvent('download');await p.locator('#saveDiagnostic').click();const download=await downloadEvent;assert.equal(download.suggestedFilename(),'torishu-header-diagnostic.json');const stream=await download.createReadStream();let text='';for await(const chunk of stream)text+=chunk.toString();const saved=JSON.parse(text);assert.equal(saved.diagnostic.columns.length,40);assert.equal(saved.diagnostic.columns[6].cells[0].rawHeader,headers[6]);assert.ok(!text.includes('SYNTHETIC-PRIVATE'));assert.deepEqual(network,[]);
+  }finally{await p.close();}
+ });
  await run('一括登録ダイアログのPC・タブレット・スマートフォン幅',async()=>{
   for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:950});await nav('products');await page.locator('#catalogImport').click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('[data-close]').click();}
  });

@@ -44,3 +44,20 @@ test('見出し: 必須項目不足と重複した商品名を識別し登録し
  const missing=wb([['商品ID','商品名'],[item[0],item[1]]]);assert.throws(()=>parseWorkbook(missing,X),/ヘッダー/);
  const duplicate=wb([['商品ID','商品名','商品名','価格'],[item[0],item[1],'架空別名',120]]);const result=parseWorkbook(duplicate,X);assert.equal(result.rows[0].status,'error');
 });
+
+test('見出し診断: A〜ANの全40列を空欄込みで原文保持し認識定義は推測しない',()=>{
+ const headers=Array.from({length:40},(_,i)=>'架空の未認識見出し'+(i+1));headers[0]=null;headers[1]=null;headers[2]='商品ID';headers[3]='バリエーションID';headers[6]='商品名\r\n※必須';headers[7]=null;headers[16]='価格1（未確認）';headers[17]='価格2';headers[21]='バーコード';headers[39]='最後の見出し（注記）';
+ const body=Array(40).fill(null);body[2]='SYNTHETIC-PRIVATE-ID';body[6]='SYNTHETIC-PRIVATE-NAME';body[16]=123456;body[21]='0000012345678';
+ const w=wb([[],[],[],headers,body],[{s:{r:3,c:6},e:{r:3,c:7}}]);
+ for(const ext of ['xls','xlsx']){
+  const result=diagnoseHeaderBand(bytes(w,ext),'synthetic.'+ext,X,{sheetName:'商品情報一括編集',startRow:4,endRow:4,startColumn:1,endColumn:40,confirmHeaderOnly:true});
+  assert.equal(result.columnCount,40);assert.equal(result.columns.length,40);assert.deepEqual(result.columns.map(c=>c.column),Array.from({length:40},(_,i)=>i+1));assert.equal(result.columns[0].columnLetter,'A');assert.equal(result.columns[39].columnLetter,'AN');
+  assert.equal(result.columns[0].isBlank,true);assert.equal(result.columns[0].status,'unrecognized');assert.equal(result.columns[0].cells[0].rawHeader,null);
+  const g=result.columns[6];assert.equal(g.cells[0].rawHeader,'商品名\r\n※必須');assert.equal(g.cells[0].containsLineBreak,true);assert.equal(g.cells[0].hasRequiredMark,true);assert.equal(g.cells[0].escapedHeader,JSON.stringify('商品名\r\n※必須'));assert.equal(g.field,'name');assert.equal(g.mergedCells[0].range,'G4:H4');
+  assert.equal(result.columns[16].cells[0].rawHeader,'価格1（未確認）');assert.equal(result.columns[16].cells[0].normalizedHeader,'価格1(未確認)');assert.equal(result.columns[16].field,null);assert.ok(result.missingRequired.includes('price'));
+  assert.equal(result.columns[39].cells[0].rawHeader,'最後の見出し（注記）');assert.equal(result.columns[39].cells[0].hasRequiredMark,false);
+  const output=JSON.stringify(result);for(const secret of ['SYNTHETIC-PRIVATE','123456','0000012345678'])assert.ok(!output.includes(secret));
+  assert.ok(result.surrounding.some(r=>r.row===5&&r.scope==='structure-only'));
+ }
+ assert.throws(()=>diagnoseHeaderBand(bytes(w),'synthetic.xls',X,{sheetName:'商品情報一括編集',startRow:4,endRow:4,startColumn:0,endColumn:40,confirmHeaderOnly:true}),/診断列/);
+});
