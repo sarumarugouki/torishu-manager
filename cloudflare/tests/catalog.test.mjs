@@ -62,3 +62,53 @@ test('実見出し→API: 外部原価/表示/旧コードと独自設定の分�
  const external=x.db.db.prepare('SELECT source_json FROM air_catalog WHERE store_id=? AND product_id=?').get('store-a',p.id);assert.equal(JSON.parse(external.source_json).cost,'199');assert.equal(JSON.parse(external.source_json).code,'000007');assert.notEqual(p.code,'OLD-NOT-CURRENT-0');
  const priorCount=x.db.db.prepare('SELECT count(*) n FROM products').get().n;assert.equal((await apply(x,c,again)).data.alreadyImported,true);assert.equal(x.db.db.prepare('SELECT count(*) n FROM products').get().n,priorCount);x.db.close();
 });
+
+
+test('反映準備: 0004で全既存テーブル・権限・日報・明示0円を保持',async()=>{
+ const db=new LocalD1();for(const f of fs.readdirSync('migrations').filter(f=>f<'0004').sort())await db.exec(fs.readFileSync('migrations/'+f,'utf8'));
+ await seed({prepare(q){if(q.startsWith('INSERT INTO product_management'))return {bind(){return {async run(){return {success:true};}}}};return db.prepare(q);}});
+ const r=report(),header={...r};delete header.items;
+ db.db.prepare('INSERT INTO daily_reports(store_id,id,business_date,status,sample,header,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?)').run('store-a',r.id,r.date,r.status,0,JSON.stringify(header),'owner',1);
+ const i=r.items[0];db.db.prepare('INSERT INTO report_items VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run('store-a',r.id,i.productId,i.unit,+i.carry,i.previous,i.prepared,i.sold,i.waste,i.next,i.reason,i.soldOut,i.note);
+ db.db.prepare("UPDATE product_costs SET amount=0 WHERE store_id='store-a' AND product_id='p0'").run();
+ db.db.prepare("INSERT INTO sales_daily VALUES('store-b','2026-12-14','synthetic','received',1234,2,NULL)").run();
+ db.db.prepare("INSERT INTO labor_entries VALUES('store-a','synthetic-labor','2026-12-14',NULL,60,1200,'received',NULL)").run();
+ const names=db.db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(x=>x.name);
+ const before=Object.fromEntries(names.map(t=>[t,db.db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()]));
+ await db.exec(fs.readFileSync('migrations/0004_catalog.sql','utf8'));
+ for(const t of names){let after=db.db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all();if(t==='report_items')after=after.map(({product_name,product_code,...r})=>{assert.equal(product_name,null);assert.equal(product_code,null);return r;});assert.deepEqual(after,before[t],t);}
+ assert.deepEqual(db.db.prepare('PRAGMA foreign_key_check').all(),[]);
+ assert.equal(db.db.prepare('SELECT count(*) n FROM product_management').get().n,before.products.length);
+ assert.ok(db.db.prepare('SELECT * FROM product_management').all().every(r=>r.show_in_report===1&&r.manage_preparation===0&&r.manage_waste===0&&r.manage_inventory===0));
+ assert.equal(db.db.prepare("SELECT amount FROM product_costs WHERE store_id='store-a' AND product_id='p0'").get().amount,0);
+ db.db.prepare("INSERT INTO products SELECT 'null-cost',store_id,'NULL-COST','架空NULL原価',category,unit,carry,sort_order,active,sample,revision FROM products WHERE store_id='store-a' AND id='p0'").run();
+ db.db.prepare("INSERT INTO product_costs VALUES('store-a','null-cost',NULL)").run();
+ assert.equal(db.db.prepare("SELECT amount FROM product_costs WHERE product_id='null-cost'").get().amount,null);db.close();
+});
+test('反映準備: Ver1.1のDB JSONはVer1.2で非破壊拒否',async()=>{
+ const x=await setup(),c=await x.login('owner'),backup=(await x.call('stores/store-a/backup',c)).data;
+ backup.version=1;for(const t of ['product_management','catalog_batches','air_catalog'])delete backup.tables[t];
+ const {checksum,...raw}=backup;backup.checksum=await (await import('../worker/api.mjs')).hash((await import('../worker/api.mjs')).stable(raw));
+ const before=(await x.call('stores/store-a/snapshot',c)).data;
+ for(const route of ['restore-preview','restore'])assert.equal((await x.call('stores/store-a/'+route,c,{backup,confirm:true,expected:before.revision,requestId:crypto.randomUUID()})).status,400);
+ assert.deepEqual((await x.call('stores/store-a/snapshot',c)).data,before);x.db.close();
+});
+test('反映準備: 架空71商品を5件分割・応答消失再送・再選択で重複なし',async()=>{
+ const x=await setup(),c=await x.login('owner'),base=x.db.db.prepare('SELECT count(*) n FROM products').get().n;
+ const bytes=()=>{const p=x.db.db.prepare('PRAGMA page_count').get().page_count,s=x.db.db.prepare('PRAGMA page_size').get().page_size;return p*s;},beforeBytes=bytes();
+ const rr=Array.from({length:71},(_,i)=>({source:source('synthetic-71-'+i),unit:'本'}));let requests=0,groups=0;
+ for(let start=0;start<rr.length;start+=5){
+  const b=payload(rr.slice(start,start+5)),first=await x.call('stores/store-a/catalog-preview',c,b);requests++;assert.ok(first.data.rows.every(r=>r.status==='new'));
+  const fresh=await x.call('stores/store-a/catalog-preview',c,b);requests++;
+  const body={...b,token:fresh.data.token,requestId:crypto.randomUUID()},saved=await x.call('stores/store-a/catalog-apply',c,body);requests++;assert.equal(saved.status,200);
+  if(groups===2){assert.equal((await x.call('stores/store-a/catalog-apply',c,body)).status,200);}
+  groups++;
+ }
+ assert.equal(groups,15);assert.equal(requests,45);assert.equal(x.db.db.prepare('SELECT count(*) n FROM air_catalog').get().n,71);
+ assert.equal(x.db.db.prepare('SELECT count(*) n FROM products').get().n,base+71);
+ const grown=bytes()-beforeBytes,priorBatches=x.db.db.prepare('SELECT count(*) n FROM catalog_batches').get().n;
+ for(let start=0;start<rr.length;start+=5){const r=await apply(x,c,payload(rr.slice(start,start+5)));assert.equal(r.status,200);assert.equal(r.data.alreadyImported,true);}
+ assert.equal(x.db.db.prepare('SELECT count(*) n FROM catalog_batches').get().n,priorBatches);
+ assert.equal(x.db.db.prepare('SELECT count(*) n FROM products').get().n,base+71);assert.deepEqual(x.db.db.prepare('PRAGMA foreign_key_check').all(),[]);
+ console.log(JSON.stringify({scope:'local-synthetic-only',products:71,groups,baseCatalogRequests:requests,extraResponseLossRetryRequests:1,sqlitePageGrowthBytes:grown,cloudflareCpuMs:null,d1RowsRead:null,d1RowsWritten:null}));x.db.close();
+});
