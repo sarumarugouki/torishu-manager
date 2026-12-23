@@ -1,0 +1,664 @@
+{
+  "baselineCommit": "c25d6c5b464bdae45670c31895885089a1f75772",
+  "environment": {
+    "node": "v26.15.1",
+    "cpu": "Intel(R) Core(TM) Ultra 5 125U",
+    "platform": "win32"
+  },
+  "limits": [
+    "Windows process CPU is coarse: CPU percentiles unavailable.",
+    "SQLite runs in this process; remote D1 CPU and I/O are not reproduced.",
+    "Returned SELECT rows are only a local lower-bound proxy, not D1 rows_read.",
+    "API benchmarks use local fixture authentication; actual rate limiter latency is excluded.",
+    "Synthetic auth network responses and DB stubs; no actual Firebase login."
+  ],
+  "snapshots": [
+    {
+      "variant": "before",
+      "reports": 25,
+      "mode": "first-page",
+      "wallMs": {
+        "n": 300,
+        "mean": 2.9238543333333262,
+        "p95": 5.460099999999954,
+        "p99": 6.588899999999967,
+        "max": 7.944299999999998
+      },
+      "meanProcessCpuMs": 3.28,
+      "sqlStatementsPerOperation": 30,
+      "returnedSelectRowsPerOperation": 174,
+      "localDbElapsedMsPerOperation": 1.787267666666691
+    },
+    {
+      "variant": "before",
+      "reports": 25,
+      "mode": "all-pages",
+      "wallMs": {
+        "n": 60,
+        "mean": 2.883008333333339,
+        "p95": 4.661600000000135,
+        "p99": 5.404899999999998,
+        "max": 5.404899999999998
+      },
+      "meanProcessCpuMs": 3.3833333333333333,
+      "sqlStatementsPerOperation": 35,
+      "returnedSelectRowsPerOperation": 248,
+      "localDbElapsedMsPerOperation": 1.7668233333332524
+    },
+    {
+      "variant": "after",
+      "reports": 25,
+      "mode": "first-page",
+      "wallMs": {
+        "n": 300,
+        "mean": 1.2713710000000054,
+        "p95": 2.070299999999861,
+        "p99": 2.8199999999999363,
+        "max": 3.7928000000001703
+      },
+      "meanProcessCpuMs": 1.25,
+      "sqlStatementsPerOperation": 6,
+      "returnedSelectRowsPerOperation": 174,
+      "localDbElapsedMsPerOperation": 0.6954249999999903
+    },
+    {
+      "variant": "after",
+      "reports": 25,
+      "mode": "all-pages",
+      "wallMs": {
+        "n": 60,
+        "mean": 2.221231666666688,
+        "p95": 3.332400000000007,
+        "p99": 4.717499999999973,
+        "max": 4.717499999999973
+      },
+      "meanProcessCpuMs": 1.5666666666666667,
+      "sqlStatementsPerOperation": 11,
+      "returnedSelectRowsPerOperation": 248,
+      "localDbElapsedMsPerOperation": 1.2130383333334558
+    },
+    {
+      "variant": "before",
+      "reports": 100,
+      "mode": "first-page",
+      "wallMs": {
+        "n": 300,
+        "mean": 2.1818563333333287,
+        "p95": 3.5358000000001084,
+        "p99": 5.937799999999697,
+        "max": 8.90689999999995
+      },
+      "meanProcessCpuMs": 2.3966666666666665,
+      "sqlStatementsPerOperation": 30,
+      "returnedSelectRowsPerOperation": 174,
+      "localDbElapsedMsPerOperation": 1.446387666666642
+    },
+    {
+      "variant": "before",
+      "reports": 100,
+      "mode": "all-pages",
+      "wallMs": {
+        "n": 60,
+        "mean": 9.90733333333331,
+        "p95": 13.529100000000199,
+        "p99": 16.040899999999965,
+        "max": 16.040899999999965
+      },
+      "meanProcessCpuMs": 9.633333333333333,
+      "sqlStatementsPerOperation": 125,
+      "returnedSelectRowsPerOperation": 770,
+      "localDbElapsedMsPerOperation": 6.626008333333334
+    },
+    {
+      "variant": "after",
+      "reports": 100,
+      "mode": "first-page",
+      "wallMs": {
+        "n": 300,
+        "mean": 1.4986963333333414,
+        "p95": 2.4218000000000757,
+        "p99": 3.181600000000344,
+        "max": 3.8921000000000276
+      },
+      "meanProcessCpuMs": 1.4066666666666667,
+      "sqlStatementsPerOperation": 6,
+      "returnedSelectRowsPerOperation": 174,
+      "localDbElapsedMsPerOperation": 0.8474413333333511
+    },
+    {
+      "variant": "after",
+      "reports": 100,
+      "mode": "all-pages",
+      "wallMs": {
+        "n": 60,
+        "mean": 5.911578333333364,
+        "p95": 8.476599999999962,
+        "p99": 11.716500000000451,
+        "max": 11.716500000000451
+      },
+      "meanProcessCpuMs": 5.733333333333333,
+      "sqlStatementsPerOperation": 29,
+      "returnedSelectRowsPerOperation": 770,
+      "localDbElapsedMsPerOperation": 3.3882133333332454
+    },
+    {
+      "variant": "before",
+      "reports": 365,
+      "mode": "first-page",
+      "wallMs": {
+        "n": 300,
+        "mean": 1.8322346666666636,
+        "p95": 2.8046000000003914,
+        "p99": 4.354999999999563,
+        "max": 5.9112999999997555
+      },
+      "meanProcessCpuMs": 1.8766666666666667,
+      "sqlStatementsPerOperation": 30,
+      "returnedSelectRowsPerOperation": 174,
+      "localDbElapsedMsPerOperation": 1.2364230000000438
+    },
+    {
+      "variant": "before",
+      "reports": 365,
+      "mode": "all-pages",
+      "wallMs": {
+        "n": 60,
+        "mean": 31.628236666666695,
+        "p95": 45.557300000000396,
+        "p99": 51.17240000000038,
+        "max": 51.17240000000038
+      },
+      "meanProcessCpuMs": 30.733333333333334,
+      "sqlStatementsPerOperation": 440,
+      "returnedSelectRowsPerOperation": 2570,
+      "localDbElapsedMsPerOperation": 21.489258333334313
+    },
+    {
+      "variant": "after",
+      "reports": 365,
+      "mode": "first-page",
+      "wallMs": {
+        "n": 300,
+        "mean": 1.1970910000000154,
+        "p95": 1.9229000000004817,
+        "p99": 2.437699999999495,
+        "max": 5.780800000000454
+      },
+      "meanProcessCpuMs": 1.2,
+      "sqlStatementsPerOperation": 6,
+      "returnedSelectRowsPerOperation": 174,
+      "localDbElapsedMsPerOperation": 0.6696476666667179
+    },
+    {
+      "variant": "after",
+      "reports": 365,
+      "mode": "all-pages",
+      "wallMs": {
+        "n": 60,
+        "mean": 16.667243333333317,
+        "p95": 18.515000000001237,
+        "p99": 21.752400000001217,
+        "max": 21.752400000001217
+      },
+      "meanProcessCpuMs": 16.916666666666668,
+      "sqlStatementsPerOperation": 90,
+      "returnedSelectRowsPerOperation": 2570,
+      "localDbElapsedMsPerOperation": 9.662859999999212
+    }
+  ],
+  "imports": [
+    {
+      "variant": "before",
+      "products": 1,
+      "apiCalls": 3,
+      "note": "Whole job; includes synthetic fixture cleanup; not one HTTP request.",
+      "wallMs": {
+        "n": 200,
+        "mean": 2.155783499999952,
+        "p95": 3.1414999999997235,
+        "p99": 5.114800000001196,
+        "max": 6.78440000000046
+      },
+      "meanProcessCpuMs": 2.345,
+      "sqlStatementsPerOperation": 29,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 0.8057159999999476
+    },
+    {
+      "variant": "after",
+      "products": 1,
+      "apiCalls": 3,
+      "note": "Whole job; includes synthetic fixture cleanup; not one HTTP request.",
+      "wallMs": {
+        "n": 200,
+        "mean": 2.2485929999999827,
+        "p95": 3.1776000000008935,
+        "p99": 6.48070000000007,
+        "max": 6.80199999999968
+      },
+      "meanProcessCpuMs": 2.19,
+      "sqlStatementsPerOperation": 29,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 0.8527440000001935
+    },
+    {
+      "variant": "before",
+      "products": 5,
+      "apiCalls": 3,
+      "note": "Whole job; includes synthetic fixture cleanup; not one HTTP request.",
+      "wallMs": {
+        "n": 200,
+        "mean": 4.713200499999939,
+        "p95": 6.467900000001464,
+        "p99": 9.407400000000052,
+        "max": 20.035799999999654
+      },
+      "meanProcessCpuMs": 5.005,
+      "sqlStatementsPerOperation": 65,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 1.900976999999557
+    },
+    {
+      "variant": "after",
+      "products": 5,
+      "apiCalls": 3,
+      "note": "Whole job; includes synthetic fixture cleanup; not one HTTP request.",
+      "wallMs": {
+        "n": 200,
+        "mean": 3.522230999999947,
+        "p95": 5.038300000000163,
+        "p99": 7.234999999998763,
+        "max": 11.983400000000984
+      },
+      "meanProcessCpuMs": 3.675,
+      "sqlStatementsPerOperation": 65,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 1.4214710000002015
+    },
+    {
+      "variant": "before",
+      "products": 71,
+      "apiCalls": 45,
+      "note": "Whole job; includes synthetic fixture cleanup; not one HTTP request.",
+      "wallMs": {
+        "n": 60,
+        "mean": 48.0401383333335,
+        "p95": 62.3752999999997,
+        "p99": 71.09619999999995,
+        "max": 71.09619999999995
+      },
+      "meanProcessCpuMs": 48.95,
+      "sqlStatementsPerOperation": 939,
+      "returnedSelectRowsPerOperation": 135,
+      "localDbElapsedMsPerOperation": 20.845431666672386
+    },
+    {
+      "variant": "after",
+      "products": 71,
+      "apiCalls": 45,
+      "note": "Whole job; includes synthetic fixture cleanup; not one HTTP request.",
+      "wallMs": {
+        "n": 60,
+        "mean": 54.826764999999675,
+        "p95": 78.85119999999733,
+        "p99": 97.07330000000002,
+        "max": 97.07330000000002
+      },
+      "meanProcessCpuMs": 54.95,
+      "sqlStatementsPerOperation": 939,
+      "returnedSelectRowsPerOperation": 135,
+      "localDbElapsedMsPerOperation": 23.066623333333883
+    }
+  ],
+  "bundles": [
+    {
+      "variant": "before",
+      "bytes": 203817,
+      "gzipBytes": 40794,
+      "inputModules": 73,
+      "joseModules": 66,
+      "importWallMs": {
+        "n": 40,
+        "mean": 5.8624675,
+        "p95": 8.234899999999996,
+        "p99": 8.624000000000002,
+        "max": 8.624000000000002
+      },
+      "coldFirstLoginWallMs": {
+        "n": 40,
+        "mean": 11.567767499999999,
+        "p95": 15.543799999999997,
+        "p99": 17.511200000000002,
+        "max": 17.511200000000002
+      },
+      "coldImportAndLoginWallMs": {
+        "n": 40,
+        "mean": 17.466972500000004,
+        "p95": 23.770799999999994,
+        "p99": 25.8181,
+        "max": 25.8181
+      },
+      "meanColdFirstLoginProcessCpuMs": 14.525,
+      "meanColdImportAndLoginProcessCpuMs": 20.325,
+      "warmLoginWallMs": {
+        "n": 8000,
+        "mean": 0.4279843999999994,
+        "p95": 0.6843000000000075,
+        "p99": 0.9059000000000026,
+        "max": 2.5952999999999946
+      },
+      "meanWarmLoginProcessCpuMs": 0.5516250000000001,
+      "coldFetches": 2,
+      "totalFetches": 222
+    },
+    {
+      "variant": "after",
+      "bytes": 111667,
+      "gzipBytes": 27150,
+      "inputModules": 35,
+      "joseModules": 28,
+      "importWallMs": {
+        "n": 40,
+        "mean": 4.61803,
+        "p95": 6.230499999999999,
+        "p99": 6.727200000000003,
+        "max": 6.727200000000003
+      },
+      "coldFirstLoginWallMs": {
+        "n": 40,
+        "mean": 9.635230000000004,
+        "p95": 12.5334,
+        "p99": 13.291399999999996,
+        "max": 13.291399999999996
+      },
+      "coldImportAndLoginWallMs": {
+        "n": 40,
+        "mean": 14.28776,
+        "p95": 17.68,
+        "p99": 19.439799999999998,
+        "max": 19.439799999999998
+      },
+      "meanColdFirstLoginProcessCpuMs": 13.3,
+      "meanColdImportAndLoginProcessCpuMs": 15.25,
+      "warmLoginWallMs": {
+        "n": 8000,
+        "mean": 0.40401008749999817,
+        "p95": 0.660499999999999,
+        "p99": 0.8363000000000227,
+        "max": 2.0050999999999988
+      },
+      "meanWarmLoginProcessCpuMs": 0.5007499999999999,
+      "coldFetches": 2,
+      "totalFetches": 222
+    }
+  ],
+  "checks": {
+    "all-pages-identical-25": true,
+    "all-pages-identical-100": true,
+    "all-pages-identical-365": true,
+    "migration0004Unchanged": true
+  },
+  "balancedImportRepeat": [
+    {
+      "variant": "before",
+      "products": 1,
+      "wallMs": {
+        "n": 300,
+        "mean": 2.811057333333331,
+        "p95": 4.52170000000001,
+        "p99": 6.473299999999995,
+        "max": 8.686800000000062
+      },
+      "meanProcessCpuMs": 3.18,
+      "sqlStatementsPerOperation": 29,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 1.0117436666666482
+    },
+    {
+      "variant": "after",
+      "products": 1,
+      "wallMs": {
+        "n": 300,
+        "mean": 2.122999666666658,
+        "p95": 3.395699999999806,
+        "p99": 4.911499999999933,
+        "max": 5.944899999999961
+      },
+      "meanProcessCpuMs": 2.19,
+      "sqlStatementsPerOperation": 29,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 0.8176080000000191
+    },
+    {
+      "variant": "after",
+      "products": 1,
+      "wallMs": {
+        "n": 300,
+        "mean": 1.9077599999999924,
+        "p95": 2.943199999999706,
+        "p99": 4.636700000000019,
+        "max": 8.888799999999947
+      },
+      "meanProcessCpuMs": 2.0866666666666664,
+      "sqlStatementsPerOperation": 29,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 0.7420466666667047
+    },
+    {
+      "variant": "before",
+      "products": 1,
+      "wallMs": {
+        "n": 300,
+        "mean": 2.673887333333332,
+        "p95": 3.7432999999996355,
+        "p99": 7.127600000000257,
+        "max": 9.60109999999986
+      },
+      "meanProcessCpuMs": 2.7066666666666666,
+      "sqlStatementsPerOperation": 29,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 1.0275770000000526
+    },
+    {
+      "variant": "before",
+      "products": 5,
+      "wallMs": {
+        "n": 300,
+        "mean": 3.9582316666666673,
+        "p95": 5.627899999999499,
+        "p99": 7.458900000000085,
+        "max": 9.308500000000095
+      },
+      "meanProcessCpuMs": 4.163333333333333,
+      "sqlStatementsPerOperation": 65,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 1.635033333333234
+    },
+    {
+      "variant": "after",
+      "products": 5,
+      "wallMs": {
+        "n": 300,
+        "mean": 4.189966000000019,
+        "p95": 6.337099999999737,
+        "p99": 8.634699999999611,
+        "max": 12.61239999999998
+      },
+      "meanProcessCpuMs": 3.9566666666666666,
+      "sqlStatementsPerOperation": 65,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 1.715526333333534
+    },
+    {
+      "variant": "after",
+      "products": 5,
+      "wallMs": {
+        "n": 300,
+        "mean": 4.247640666666666,
+        "p95": 6.235000000000582,
+        "p99": 8.102000000000771,
+        "max": 8.895199999999932
+      },
+      "meanProcessCpuMs": 4.266666666666667,
+      "sqlStatementsPerOperation": 65,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 1.7416410000000937
+    },
+    {
+      "variant": "before",
+      "products": 5,
+      "wallMs": {
+        "n": 300,
+        "mean": 4.380465666666662,
+        "p95": 6.472600000000057,
+        "p99": 9.188100000000304,
+        "max": 11.086100000000442
+      },
+      "meanProcessCpuMs": 4.476666666666667,
+      "sqlStatementsPerOperation": 65,
+      "returnedSelectRowsPerOperation": 9,
+      "localDbElapsedMsPerOperation": 1.7900429999997383
+    },
+    {
+      "variant": "before",
+      "products": 71,
+      "wallMs": {
+        "n": 100,
+        "mean": 52.18849499999997,
+        "p95": 62.50280000000021,
+        "p99": 68.14279999999962,
+        "max": 83.10690000000068
+      },
+      "meanProcessCpuMs": 52.34,
+      "sqlStatementsPerOperation": 939,
+      "returnedSelectRowsPerOperation": 135,
+      "localDbElapsedMsPerOperation": 22.77280099999798
+    },
+    {
+      "variant": "after",
+      "products": 71,
+      "wallMs": {
+        "n": 100,
+        "mean": 65.92345600000003,
+        "p95": 84.51399999999921,
+        "p99": 90.8939999999966,
+        "max": 110.57549999999901
+      },
+      "meanProcessCpuMs": 65.63,
+      "sqlStatementsPerOperation": 939,
+      "returnedSelectRowsPerOperation": 135,
+      "localDbElapsedMsPerOperation": 28.472877999994033
+    },
+    {
+      "variant": "after",
+      "products": 71,
+      "wallMs": {
+        "n": 100,
+        "mean": 53.41485900000007,
+        "p95": 75.66359999999986,
+        "p99": 87.21810000000187,
+        "max": 89.99049999999988
+      },
+      "meanProcessCpuMs": 53.13,
+      "sqlStatementsPerOperation": 939,
+      "returnedSelectRowsPerOperation": 135,
+      "localDbElapsedMsPerOperation": 23.458262999997206
+    },
+    {
+      "variant": "before",
+      "products": 71,
+      "wallMs": {
+        "n": 100,
+        "mean": 53.19181199999999,
+        "p95": 70.69289999999819,
+        "p99": 75.81160000000091,
+        "max": 83.41129999999976
+      },
+      "meanProcessCpuMs": 52.34,
+      "sqlStatementsPerOperation": 939,
+      "returnedSelectRowsPerOperation": 135,
+      "localDbElapsedMsPerOperation": 23.327383999995945
+    }
+  ],
+  "isolatedImportRepeat": [
+    {
+      "variant": "before",
+      "products": 71,
+      "wallMs": {
+        "n": 200,
+        "mean": 50.722645500000056,
+        "p95": 64.68579999999974,
+        "p99": 72.96069999999963,
+        "max": 78.33190000000013
+      },
+      "meanProcessCpuMs": 50.935,
+      "sqlStatementsPerOperation": 939,
+      "returnedSelectRowsPerOperation": 135,
+      "localDbElapsedMsPerOperation": 22.243389499999854
+    },
+    {
+      "variant": "after",
+      "products": 71,
+      "wallMs": {
+        "n": 200,
+        "mean": 48.413707500000015,
+        "p95": 62.64339999999993,
+        "p99": 70.59019999999987,
+        "max": 74.23889999999983
+      },
+      "meanProcessCpuMs": 49.215,
+      "sqlStatementsPerOperation": 939,
+      "returnedSelectRowsPerOperation": 135,
+      "localDbElapsedMsPerOperation": 21.228192999999745
+    },
+    {
+      "variant": "after",
+      "products": 71,
+      "wallMs": {
+        "n": 200,
+        "mean": 50.43863750000004,
+        "p95": 70.42790000000059,
+        "p99": 79.35969999999998,
+        "max": 86.74589999999989
+      },
+      "meanProcessCpuMs": 50.625,
+      "sqlStatementsPerOperation": 939,
+      "returnedSelectRowsPerOperation": 135,
+      "localDbElapsedMsPerOperation": 22.2323555000001
+    },
+    {
+      "variant": "before",
+      "products": 71,
+      "wallMs": {
+        "n": 200,
+        "mean": 58.176114500000004,
+        "p95": 89.47919999999976,
+        "p99": 93.91330000000016,
+        "max": 101.84039999999914
+      },
+      "meanProcessCpuMs": 58.67,
+      "sqlStatementsPerOperation": 939,
+      "returnedSelectRowsPerOperation": 135,
+      "localDbElapsedMsPerOperation": 25.426213000000324
+    }
+  ],
+  "localQueryPlan": [
+    {
+      "id": 6,
+      "parent": 0,
+      "notused": 62,
+      "detail": "SEARCH i USING INDEX sqlite_autoindex_report_items_1 (store_id=? AND report_id=?)"
+    },
+    {
+      "id": 98,
+      "parent": 0,
+      "notused": 47,
+      "detail": "SEARCH p USING INDEX sqlite_autoindex_products_1 (store_id=? AND id=?)"
+    }
+  ],
+  "scopeChecks": {
+    "authBodyUnchanged": true,
+    "protectedFilesByteIdentical": 24,
+    "migration0004Sha256": "2157da89f47cd2205f68b346a00253861f78debffd360a36e974cc7dd08df361"
+  }
+}

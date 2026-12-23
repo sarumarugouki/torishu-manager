@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test core.test.mjs tests/api.test.mjs tests/client.test.mjs",
+    "test": "node --test core.test.mjs tests/api.test.mjs tests/client.test.mjs tests/snapshot.test.mjs",
     "test:cloudflare": "node --test tests/workerd.test.mjs tests/identity.test.mjs",
     "build": "node scripts/build.mjs",
     "dev:compat": "node local/server.mjs",
