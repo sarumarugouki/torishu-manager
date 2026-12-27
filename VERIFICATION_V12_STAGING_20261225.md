@@ -66,3 +66,37 @@ Stage 1 is NOT marked fully passed: actual Cloudflare CPU percentiles, CPU-limit
 No logout/relogin persistence test, independent checkbox editing/reimport test, XLSX import, interruption/resume, or new-version four-role tests have yet been completed. Mobile-sized rendering was observed, but full device-size and actual-device coverage are not claimed. The application title/login still says Ver.1.1 while the inner footer says Ver.1.2; this observed labeling mismatch is recorded without changing code or deployment.
 
 The desktop environment entered a reconnecting state after the successful UI checks. Further application writes are paused. Token revocation confirmation and user dashboard CPU/quota observations have been requested. No additional deployment, migration, restore, deletion, settings or payment changes were performed. Normal use remains stopped.
+
+## Metrics review — user dashboard observations, 2026-12-28 around 08:40 JST
+
+Scope: torishu-manager-staging, trailing seven days. The user reported 26 requests, all assigned to new version 65df21b2. These are dashboard observations, not a newly executed load test or independently retrieved raw telemetry.
+
+| CPU metric | Observation |
+|---|---|
+| Mean | Not displayed |
+| P50 | 1.5 ms |
+| P90 | 6.6 ms |
+| P95 | Not displayed |
+| P99, detailed chart | 7.4 ms |
+| P99, key metrics | 7.7 ms |
+| Maximum | Not displayed |
+| Key-metrics P99 improvement | 55.1% displayed |
+
+Both reported P99 values are retained; their aggregation difference has not been established. Do not average them or replace one with the other. The prior Ver.1.1 P99 was approximately 17 ms. The observations support an improvement trend but are not a controlled same-load, same-sample, same-cache-state comparison. The displayed 55.1% is a dashboard value, not an independently reproduced optimization benchmark.
+
+The graph point labelled 2026-12-25 18:00 showed P50=2.2 ms, P90=5.6 ms, P99=7.1 ms. The time-bucket extent was not established. It is not treated as a request exactly at 18:00, nor as the stage-1 import at 19:17. The individual 19:17 import CPU measurement remains unavailable.
+
+HTTP status counts: 200=24, 401=2. Dashboard error, exception and 5xx rates each showed 0.0%. The two 401 responses remain authentication refusals with unconfirmed individual causes; the dashboard's zero error-rate display does not mean every request was HTTP 200. There is no basis to classify them as expected test refusals or a new authentication defect without request-level evidence.
+
+1102 and exceededCpu were not displayed. The results-by-error section showed no data for this period. Explicit CPU-limit-error counts remain unconfirmed; they are not recorded as zero. P99 below 10 ms does not establish that the maximum was below 10 ms.
+
+Memory: P50=1.57 MB, P90=1.72 MB, P99=1.72 MB. Full garbage collections=0. Startup time P99=8.2 ms (key metrics), recorded separately from per-request CPU and API wall time.
+
+### Gate decision after the metrics review
+
+- The available aggregate CPU percentiles, HTTP status distribution and displayed platform error metrics are now recorded as user-confirmed real-environment observations.
+- Average/P95/maximum CPU, stage-1-specific CPU, explicit 1102/exceededCpu counts, API timing/error classification, per-API breakdown and account/D1 usage deltas remain unconfirmed.
+- The 26-request sample does not establish free-tier stability at five- or 71-item import load, or that all requests were below a CPU budget.
+- Stage 1 remains partially verified. No five- or 71-item import is authorized to proceed unconditionally: direct D1 identity/uniqueness/tenant/audit checks, protected baseline-data comparison, and current shared-account quota checks remain pending.
+- The update token's scheduled expiration was 2026-12-26 16:55 JST, before this review. Explicit revocation/current API status has not been independently verified. Do not reuse, renew or expand its rights.
+- Application code, SQL migrations, configuration and deployments were not changed by this documentation update. No cloud database write, restore, additional resource, payment or other-project change was performed. Normal use and automatic builds remain stopped.
